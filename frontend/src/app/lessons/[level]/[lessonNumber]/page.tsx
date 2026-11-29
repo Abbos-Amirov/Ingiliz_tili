@@ -247,7 +247,20 @@ export default function TextbookLessonPage() {
           </Section>
 
           {/* 변형 한눈에 보기 */}
-          <Section id="transforms" title={t.transformTitle} subtitle={t.transformSubtitle}>
+          <Section
+            id="transforms"
+            title={t.transformTitle}
+            subtitle={t.transformSubtitle}
+            action={
+              <PlayAllButton
+                texts={[
+                  ...lesson.shapeTransforms.flatMap((c) => c.sentences),
+                  ...lesson.subjectTenseTransforms.flatMap((c) => c.sentences),
+                  ...(lesson.imperative ? [...lesson.imperative.examples, lesson.imperative.dontExample] : []),
+                ]}
+              />
+            }
+          >
             <TransformOverview lesson={lesson} />
           </Section>
 
