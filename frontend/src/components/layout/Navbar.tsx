@@ -38,6 +38,7 @@ export function Navbar() {
     { href: "/rules", label: t.rules, activeMatch: ["/rules", "/grammar", "/function-words", "/irregular-verbs"] },
     { href: "/practice", label: t.practice, activeMatch: ["/practice", "/questions-answers", "/flashcards"] },
     { href: "/memory-palace", label: t.memoryPalace, activeMatch: ["/memory-palace"] },
+    { href: "/ai-talk", label: t.aiTalk, activeMatch: ["/ai-talk"] },
     { href: "/shadowing", label: t.shadowing, activeMatch: ["/shadowing"] },
     { href: "/progress", label: t.progress, activeMatch: ["/progress"] },
   ];

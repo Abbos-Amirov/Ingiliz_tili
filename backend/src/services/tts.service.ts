@@ -25,7 +25,13 @@ const VOICE = "alloy";
 // Shared low-level call, also used by voiceChat.service.ts for spoken chat
 // replies (which are played once and returned inline, never written to
 // disk here).
-export async function synthesizeSpeechBuffer(text: string): Promise<Buffer> {
+export interface SpeechOptions {
+  voice?: string;
+  // gpt-4o-mini-tts style steering (tone, pace) — ignored when omitted.
+  instructions?: string;
+}
+
+export async function synthesizeSpeechBuffer(text: string, options: SpeechOptions = {}): Promise<Buffer> {
   if (!OPENAI_API_KEY) {
     throw Object.assign(new Error("OPENAI_API_KEY is not configured"), { status: 503 });
   }
@@ -36,7 +42,13 @@ export async function synthesizeSpeechBuffer(text: string): Promise<Buffer> {
       Authorization: `Bearer ${OPENAI_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ model: MODEL, voice: VOICE, input: text, response_format: "mp3" }),
+    body: JSON.stringify({
+      model: MODEL,
+      voice: options.voice ?? VOICE,
+      input: text,
+      response_format: "mp3",
+      ...(options.instructions ? { instructions: options.instructions } : {}),
+    }),
   });
 
   if (!response.ok) {

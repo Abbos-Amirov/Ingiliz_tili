@@ -9,6 +9,8 @@ import { pick, type ParagraphActivity, type PatternExample, type PatternLesson, 
 import { isUzbekContentLocale } from "@/lib/contentLocale";
 import { Asterisk, DotGrid, Ring } from "@/components/ui/Shapes";
 import { PlayAllButton, PronunciationButton } from "./PronunciationButton";
+import { AiTalkPanel } from "@/components/talk/AiTalkPanel";
+import { buildTalkContext } from "@/lib/talk";
 
 // Lesson layout for "pattern" books (Lv.1+): ice breaking → 오늘의 패턴
 // (explanation, examples, "say it in English" drill) → dialogue → Advanced →
@@ -511,6 +513,7 @@ export function PatternLessonView({
   onDrillDone: (key: string) => void;
 }) {
   const t = useT("textbook");
+  const tt = useT("talk");
   const { locale } = useLocale();
   const { lesson, progress } = data;
   const p = lesson.pattern as PatternLesson;
@@ -535,6 +538,7 @@ export function PatternLessonView({
       ? [{ id: "activity", label: `4 · ${p.activity.title || "Activity"}` }]
       : []),
     ...(p.paragraph ? [{ id: "paragraph", label: `5 · ${p.paragraph.title || "Activity 02"}` }] : []),
+    { id: "ai-talk", label: tt.lessonTitle },
   ];
 
   return (
@@ -923,6 +927,11 @@ export function PatternLessonView({
             <ParagraphActivityView para={p.paragraph} />
           </Section>
         )}
+
+        {/* AI speaking practice about this lesson */}
+        <Section id="ai-talk" title={tt.lessonTitle} subtitle={tt.lessonSubtitle}>
+          <AiTalkPanel lesson={buildTalkContext(lesson)} />
+        </Section>
       </div>
     </div>
   );

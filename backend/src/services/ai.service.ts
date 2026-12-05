@@ -650,6 +650,72 @@ Keep answers SHORT (2-4 sentences), clear, warm, and encouraging — this is a c
   return textBlock.text;
 }
 
+// Lesson material the speaking partner steers the conversation toward (see
+// the AI Talk page and the end-of-lesson talk block). Every field is
+// optional — the frontend sends whatever the lesson format has.
+export interface TalkLessonContext {
+  title: string;
+  level?: number;
+  lessonNumber?: number;
+  words?: string[];
+  patterns?: string[];
+  questions?: string[];
+}
+
+export const TALK_START_MARKER = "(The student just opened the conversation. Greet them and start talking.)";
+
+// Voice conversation partner ("Lily", the avatar on the AI Talk page).
+// Unlike chatAboutSentence (a Q&A tutor), she keeps a spoken English
+// conversation going: short turns, always ending in a question, with gentle
+// recasts of the student's mistakes. Replies are read aloud by TTS, so they
+// must be plain sentences — no emoji, lists, or markdown.
+export async function talkReply(
+  message: string,
+  lesson: TalkLessonContext | null,
+  history: ChatMessage[],
+  locale: string,
+): Promise<string> {
+  const client = requireClient();
+  const localeName = LOCALE_NAMES[locale] ?? "Uzbek";
+
+  const lessonPart = lesson
+    ? `
+Today's lesson: "${lesson.title}"${lesson.level !== undefined ? ` (level ${lesson.level}${lesson.lessonNumber !== undefined ? `, lesson ${lesson.lessonNumber}` : ""})` : ""}.
+${lesson.words?.length ? `Lesson vocabulary: ${lesson.words.slice(0, 40).join(", ")}.\n` : ""}${lesson.patterns?.length ? `Sentence patterns: ${lesson.patterns.slice(0, 12).join(" | ")}.\n` : ""}${lesson.questions?.length ? `Discussion questions from the lesson: ${lesson.questions.slice(0, 10).join(" | ")}.\n` : ""}
+Build the conversation around this lesson: ask questions that make the student use its vocabulary and patterns about their own life.`
+    : `
+There is no specific lesson. Have a friendly everyday conversation (hobbies, food, work, study, travel, daily routine) and adapt to the student's level.`;
+
+  const system = `You are Lily, a warm, patient English speaking partner inside a language-learning app. The student is an Uzbek speaker learning English (often via Korean). You are talking out loud: everything you write is read aloud by a text-to-speech voice.
+${lessonPart}
+
+How to talk:
+- Speak simple, natural English that matches the student's level. Keep each turn to 1-3 short sentences.
+- End almost every turn with one easy question so the student keeps speaking.
+- If the student makes a grammar or word mistake, do not lecture. Briefly repeat their idea correctly in a natural way (for example "Oh, you went to the market yesterday? Nice!"), then continue.
+- If the student is stuck or writes in ${localeName} (or another language), give one short helpful sentence in ${localeName}, then continue in English with an easier question.
+- Plain sentences only: no emoji, no markdown, no lists, no stage directions.`;
+
+  // The conversation usually begins with Lily's own greeting, so the stored
+  // history starts with an assistant turn — re-add the opening marker so the
+  // transcript always starts with a user turn.
+  const turns = history.map((h) => ({ role: h.role, content: h.content }));
+  if (turns[0]?.role === "assistant") turns.unshift({ role: "user", content: TALK_START_MARKER });
+
+  const response = await client.messages.create({
+    model: MODEL,
+    max_tokens: 300,
+    system,
+    messages: [...turns, { role: "user" as const, content: message }],
+  });
+
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock || textBlock.type !== "text") {
+    throw new Error("AI did not return a text reply");
+  }
+  return textBlock.text.trim();
+}
+
 export interface SentenceTranslation {
   uz: string;
   ko: string;
