@@ -311,6 +311,19 @@ export interface WordBankItem {
   sentenceUz: string;
 }
 
+export interface ParagraphActivity {
+  title: string;
+  instructionEn: string;
+  instructionKo: string;
+  instructionUz: string;
+  skills: { english: string; korean: string; uzbek: string }[];
+  questions: { key: string; question: string; korean: string; uzbek: string }[];
+  text: string;
+  textKo: string;
+  textUz: string;
+  blanks: { key: string; answer: string; options: string[]; hintKo: string; hintUz: string }[];
+}
+
 export interface PatternLesson {
   subtitle: string;
   subtitleKo: string;
@@ -337,4 +350,5 @@ export interface PatternLesson {
       exampleUz: string;
     }[];
   } | null;
+  paragraph?: ParagraphActivity | null;
 }

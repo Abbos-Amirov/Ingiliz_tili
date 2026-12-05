@@ -228,6 +228,30 @@ const expressionSchema = sub({
   exampleUz: str,
 });
 
+// ACTIVITY 02 (e.g. "My Surprisingly Useful Skill"): a skill list, interview
+// questions and "Complete Your Paragraph" — a model paragraph whose blanks
+// ({{1}}, {{2}}…) the learner fills by picking one of four options.
+const paragraphBlankSchema = sub({
+  key: { type: String, required: true },
+  answer: { type: String, required: true },
+  options: { type: [String], default: [] }, // 4 choices incl. the answer, unique across blanks
+  hintKo: str, // why the answer is right
+  hintUz: str,
+});
+
+const paragraphActivitySchema = sub({
+  title: str,
+  instructionEn: str,
+  instructionKo: str,
+  instructionUz: str,
+  skills: { type: [sub({ english: { type: String, required: true }, korean: str, uzbek: str })], default: [] },
+  questions: { type: [sub({ key: { type: String, required: true }, question: { type: String, required: true }, korean: str, uzbek: str })], default: [] },
+  text: str, // "I'm good at {{1}}. …"
+  textKo: str, // translation of the completed paragraph
+  textUz: str,
+  blanks: { type: [paragraphBlankSchema], default: [] },
+});
+
 const patternLessonSchema = sub({
   subtitle: str, // English line under the title
   subtitleKo: str,
@@ -250,6 +274,7 @@ const patternLessonSchema = sub({
     }),
     default: null,
   },
+  paragraph: { type: paragraphActivitySchema, default: null },
 });
 
 const textbookLessonSchema = new Schema({

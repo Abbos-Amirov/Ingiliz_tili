@@ -37,6 +37,15 @@ export async function syncTextbookLessons(): Promise<void> {
     );
     inserted += res.upsertedCount;
   }
+  // Sections added to a pattern seed lesson after it was first inserted
+  // (e.g. ACTIVITY 02) are filled in once — only where still missing.
+  for (const seed of TEXTBOOK_LESSONS) {
+    if (!("pattern" in seed) || !seed.pattern.paragraph) continue;
+    await TextbookLesson.updateOne(
+      { level: seed.level, lessonNumber: seed.lessonNumber, format: "pattern", "pattern.paragraph": null },
+      { $set: { "pattern.paragraph": seed.pattern.paragraph } },
+    );
+  }
   await TextbookLesson.syncIndexes();
 
   // Books seeded as placeholders ("Level 1", no cover) get their real details
@@ -142,6 +151,14 @@ export function normalizeBlank(text: string): string {
 export function isBlankCorrect(answer: string, accepted: string[]): boolean {
   const a = normalizeBlank(answer);
   return a.length > 0 && accepted.some((x) => normalizeBlank(x) === a);
+}
+
+// "I'm good at {{1}}." + blanks → the completed paragraph (one line, for audio).
+export function fillParagraph(text: string, blanks: { answer: string }[]): string {
+  return text
+    .replace(/\{\{(\d+)\}\}/g, (_, n: string) => blanks[Number(n) - 1]?.answer ?? "")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
 }
 
 // Whole-sentence comparison for "say it in English" drills: also ignores
@@ -260,6 +277,13 @@ export function lessonSpeakableTexts(
       texts.add(w.term);
     }
     for (const x of pl.activity?.expressions ?? []) if (x.example) texts.add(x.example);
+    const para = pl.paragraph;
+    if (para) {
+      for (const sk of para.skills ?? []) texts.add(sk.english);
+      for (const q of para.questions ?? []) texts.add(q.question);
+      const full = fillParagraph(para.text ?? "", para.blanks ?? []);
+      if (full) texts.add(full);
+    }
   }
   return Array.from(texts).filter((t) => t.trim().length > 0);
 }
@@ -332,6 +356,7 @@ export function ensureLessonKeys(
       dialogue?: Keyed[];
       advanced?: (Keyed & { items?: Keyed[] })[];
       activity?: { wordBank?: Keyed[] } | null;
+      paragraph?: { questions?: Keyed[]; blanks?: Keyed[] } | null;
     } | null;
   },
   prefix: string,
@@ -352,6 +377,8 @@ export function ensureLessonKeys(
     ...(lesson.pattern?.advanced ?? []),
     ...(lesson.pattern?.advanced ?? []).flatMap((g) => g.items ?? []),
     ...(lesson.pattern?.activity?.wordBank ?? []),
+    ...(lesson.pattern?.paragraph?.questions ?? []),
+    ...(lesson.pattern?.paragraph?.blanks ?? []),
   ];
   for (const item of all) if (item.key) used.add(item.key);
   let n = 0;
@@ -384,6 +411,8 @@ export function ensureLessonKeys(
       (g.items ?? []).forEach((i) => (i.key ||= next("A")));
     });
     (pl.activity?.wordBank ?? []).forEach((w) => (w.key ||= next("WB")));
+    (pl.paragraph?.questions ?? []).forEach((q) => (q.key ||= next("PQ")));
+    (pl.paragraph?.blanks ?? []).forEach((b) => (b.key ||= next("PB")));
   }
 }
 

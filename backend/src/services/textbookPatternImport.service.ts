@@ -40,6 +40,9 @@ function exampleOutput() {
     dialogueOpenLine: p.dialogueOpenLine,
     advanced: p.advanced.map((g, i) => ({ patternNumber: i + 1, items: g.items.map(strip) })),
     activity: { ...p.activity, wordBank: p.activity.wordBank.map(strip) },
+    paragraph: p.paragraph
+      ? { ...p.paragraph, questions: p.paragraph.questions.map(strip), blanks: p.paragraph.blanks.map(strip) }
+      : null,
     warnings: [],
   };
 }
@@ -56,6 +59,9 @@ A lesson (N과) usually has:
 - "Advanced" — groups of sentences, one group per pattern → advanced[] with patternNumber (1-based index of the pattern the group uses) and items (English, printed Korean, Uzbek).
 - "ACTIVITY … Get Ready to Talk!" → activity: title, Situation in English / Korean (printed) / Uzbek. "Word bank": each line has an English sentence with one bold word or phrase and a Korean translation with a blank → wordBank[]: sentence, term (the bold part, exactly), meaningKo (the Korean words that fill the blank), meaningUz (Uzbek meaning of the term), sentenceKo (the Korean sentence with the blank filled in), sentenceUz (full Uzbek translation).
   "Learn useful expressions from this lesson" box → expressions[] (label like "5과 Expression 1", formula, meanings, example with Korean and Uzbek).
+
+- "ACTIVITY 02 …" page with a skill list, a Questions table (My Story / Partner's Story) and "Complete Your Paragraph" → paragraph: title, instructions (English and Korean as printed + Uzbek), skills (English, printed Korean, Uzbek), questions (English, printed Korean, Uzbek).
+  The printed paragraph has empty lines the learner fills with personal answers to the questions. Turn it into ONE model story: pick one skill and write text with the blanks as {{1}}, {{2}}… in reading order (if a line offers alternatives such as "Yes, I was. / No, I wasn't.", make that a blank too). For each blank: answer = the words that fit the model story, options = exactly 4 choices including the answer, where the 3 wrong ones are the typical grammar mistakes of the same words (wrong verb form, wrong preposition, will after when, ago instead of a duration…), hintKo / hintUz = one short sentence on why the answer is right. Every option string must be different from every option of every other blank. textKo / textUz = translation of the completed paragraph. If there is no such page, paragraph = null.
 
 Rules:
 1. Copy English and Korean exactly as printed. Ignore handwriting, page numbers and pages from other lessons.
@@ -89,6 +95,24 @@ function normalize(raw: Json): { title: string; titleKo: string; titleUz: string
       .filter((e) => e.english),
   }));
   const activity = (raw.activity && typeof raw.activity === "object" ? raw.activity : {}) as Json;
+  const para = (raw.paragraph && typeof raw.paragraph === "object" ? raw.paragraph : null) as Json | null;
+  const warnings: ImportWarning[] = [];
+  // Four distinct options per blank, none repeated in another blank, answer included.
+  const seen = new Set<string>();
+  const blanks = para
+    ? A(para.blanks).map((b, i) => {
+        const answer = S(b.answer);
+        let options = [...new Set(SA(b.options))];
+        if (answer && !options.includes(answer)) options = [answer, ...options];
+        options = options.filter((o) => o === answer || !seen.has(o)).slice(0, 4);
+        if (answer && !options.includes(answer)) options[options.length - 1] = answer;
+        options.forEach((o) => seen.add(o));
+        if (options.length < 4) {
+          warnings.push({ path: `paragraph.blanks.${i}.options`, note: "Variantlar 4 tadan kam — qo'shib qo'ying." });
+        }
+        return { key: "", answer, options, hintKo: S(b.hintKo), hintUz: S(b.hintUz) };
+      })
+    : [];
   return {
     title: S(raw.title),
     titleKo: S(raw.titleKo),
@@ -149,8 +173,26 @@ function normalize(raw: Json): { title: string; titleKo: string; titleUz: string
           }))
           .filter((x) => x.formula),
       },
+      paragraph: para
+        ? {
+            title: S(para.title),
+            instructionEn: S(para.instructionEn),
+            instructionKo: S(para.instructionKo),
+            instructionUz: S(para.instructionUz),
+            skills: A(para.skills)
+              .map((x) => ({ english: S(x.english), korean: S(x.korean), uzbek: S(x.uzbek) }))
+              .filter((x) => x.english),
+            questions: A(para.questions)
+              .map((q) => ({ key: "", question: S(q.question), korean: S(q.korean), uzbek: S(q.uzbek) }))
+              .filter((q) => q.question),
+            text: S(para.text),
+            textKo: S(para.textKo),
+            textUz: S(para.textUz),
+            blanks,
+          }
+        : null,
     },
-    warnings: A(raw.warnings).map((w) => ({ path: S(w.path), note: S(w.note) })).filter((w) => w.note),
+    warnings: [...A(raw.warnings).map((w) => ({ path: S(w.path), note: S(w.note) })).filter((w) => w.note), ...warnings],
   };
 }
 

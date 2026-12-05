@@ -189,5 +189,99 @@ export const lv1lesson18: PatternLessonSeed = {
         },
       ],
     },
+
+    // ACTIVITY 02 (book page 112). "Complete Your Paragraph" is personal in the
+    // book; the app uses one model story (a photographer) so every blank has
+    // one right answer. Options differ in grammar only and never repeat
+    // between blanks.
+    paragraph: {
+      title: "My Surprisingly Useful Skill",
+      instructionEn:
+        "Think about something you are good at. Choose one skill that can help other people. Write short keywords in \"My Story.\" Answer your partner's questions in complete sentences. Then ask your partner the questions and write keywords from their answers in \"Partner's Story.\"",
+      instructionKo:
+        "자신이 잘하는 것을 생각해 보세요. 다른 사람에게 도움이 될 수 있는 능력 하나를 고르세요. \"My Story\"에 답을 짧은 키워드로 적으세요. 파트너의 질문에 문장으로 대답하세요. 그런 다음 파트너에게 질문하고, 답변의 핵심 키워드를 \"Partner's Story\"에 적으세요.",
+      instructionUz:
+        "O'zingiz yaxshi biladigan narsa haqida o'ylang. Boshqalarga yordam bera oladigan bitta mahoratni tanlang. \"My Story\" ga qisqa kalit so'zlar yozing. Sherigingizning savollariga to'liq gaplar bilan javob bering. Keyin sherigingizga shu savollarni bering va javoblaridagi kalit so'zlarni \"Partner's Story\" ga yozing.",
+      skills: [
+        { english: "Taking good photos", korean: "사진 잘 찍기", uzbek: "Yaxshi suratga olish" },
+        { english: "Fixing computer problems", korean: "컴퓨터 문제 해결하기", uzbek: "Kompyuter muammolarini tuzatish" },
+        { english: "Explaining things clearly", korean: "쉽게 설명하기", uzbek: "Narsalarni tushunarli tushuntirish" },
+        { english: "Organizing schedules", korean: "일정 정리하기", uzbek: "Ish rejasini tartibga solish" },
+        { english: "Finding my way around", korean: "길 잘 찾기", uzbek: "Yo'lni oson topish" },
+        { english: "Your own useful skill", korean: "나만의 유용한 능력", uzbek: "O'zingizning foydali mahoratingiz" },
+      ],
+      questions: [
+        { key: `${K}-PQ1`, question: "What are you good at?", korean: "무엇을 잘하나요?", uzbek: "Nimani yaxshi qilasiz?" },
+        { key: `${K}-PQ2`, question: "Were you good at it from the beginning?", korean: "처음부터 잘했나요?", uzbek: "Boshidanoq yaxshi qilarmidingiz?" },
+        { key: `${K}-PQ3`, question: "How did you get good at it?", korean: "어떻게 잘하게 되었나요?", uzbek: "Bunga qanday qilib usta bo'lib qoldingiz?" },
+        { key: `${K}-PQ4`, question: "What is harder than it looks?", korean: "보기보다 어려운 점은 무엇인가요?", uzbek: "Ko'rinishidan ko'ra nimasi qiyinroq?" },
+        { key: `${K}-PQ5`, question: "When and where do people ask for your help?", korean: "사람들은 언제, 어디에서 도움을 요청하나요?", uzbek: "Odamlar qachon va qayerda sizdan yordam so'rashadi?" },
+        { key: `${K}-PQ6`, question: "How do people compliment you?", korean: "사람들은 어떻게 칭찬해 주나요?", uzbek: "Odamlar sizni qanday maqtashadi?" },
+      ],
+      text:
+        "I'm good at {{1}}. {{2}} I'm still getting better.\nI've been {{3}} for {{4}}. That's why I'm good at it now.\nIt's hard to {{5}}. People ask me for help {{6}}\nwhen I {{7}}. They say, \"You're good at {{8}}.\"",
+      textKo:
+        "저는 사진을 잘 찍어요. 아니요, 처음부터 잘하지는 않았어요. 아직도 나아지고 있어요. 3년 동안 연습해 왔어요. 그래서 지금은 잘해요. 밤에 사진 찍기는 어려워요. 제가 카메라를 가져가면 사람들은 생일 파티에서 저에게 도움을 요청해요. 사람들은 \"행복한 순간을 정말 잘 담으시네요\"라고 말해요.",
+      textUz:
+        "Men yaxshi suratga olishni bilaman. Yo'q, boshida unchalik yaxshi emas edim, hali ham o'rganib boryapman. Uch yildan beri mashq qilib kelyapman, shuning uchun hozir buni yaxshi qilaman. Kechasi suratga olish qiyin. Kamerani olib borganimda, odamlar tug'ilgan kun bazmlarida mendan yordam so'rashadi. Ular: \"Sen baxtli lahzalarni zo'r tushirasan\", deyishadi.",
+      blanks: [
+        {
+          key: `${K}-PB1`,
+          answer: "taking good photos",
+          options: ["take good photos", "taking good photos", "took good photos", "to take good photos"],
+          hintKo: "good at 뒤에는 동사-ing가 와요: good at taking.",
+          hintUz: "\"good at\" dan keyin fe'lning -ing shakli keladi: good at taking.",
+        },
+        {
+          key: `${K}-PB2`,
+          answer: "No, I wasn't.",
+          options: ["No, I didn't.", "No, I'm not.", "No, I wasn't.", "No, I don't."],
+          hintKo: "Were you…?로 물었으니 was로 대답해요. 뒤의 I'm still getting better.와도 어울려요.",
+          hintUz: "Savol \"Were you…?\" — shuning uchun javob ham \"was\" bilan: No, I wasn't. Keyingi \"I'm still getting better\" ham shunga mos.",
+        },
+        {
+          key: `${K}-PB3`,
+          answer: "practicing",
+          options: ["practice", "practiced", "to practice", "practicing"],
+          hintKo: "I've been 뒤에는 동사-ing: I've been practicing (계속 연습해 왔어요).",
+          hintUz: "\"I've been\" dan keyin fe'l-ing keladi: I've been practicing (mashq qilib kelyapman).",
+        },
+        {
+          key: `${K}-PB4`,
+          answer: "three years",
+          options: ["three years ago", "three years", "since three years", "during three years"],
+          hintKo: "for 뒤에는 기간이 와요: for three years. ago와 since는 여기에 맞지 않아요.",
+          hintUz: "\"for\" dan keyin davomiylik keladi: for three years. \"ago\" va \"since\" bu yerga to'g'ri kelmaydi.",
+        },
+        {
+          key: `${K}-PB5`,
+          answer: "take photos at night",
+          options: ["taking photos at night", "takes photos at night", "take photos at night", "took photos at night"],
+          hintKo: "It's hard to 뒤에는 동사원형: to take.",
+          hintUz: "\"It's hard to\" dan keyin fe'lning oddiy shakli keladi: to take.",
+        },
+        {
+          key: `${K}-PB6`,
+          answer: "at birthday parties",
+          options: ["in birthday parties", "on birthday parties", "to birthday parties", "at birthday parties"],
+          hintKo: "행사에는 at을 써요: at birthday parties, at weddings.",
+          hintUz: "Tadbirlar uchun \"at\" ishlatiladi: at birthday parties, at weddings.",
+        },
+        {
+          key: `${K}-PB7`,
+          answer: "bring my camera",
+          options: ["bring my camera", "bringing my camera", "will bring my camera", "brought my camera"],
+          hintKo: "When I 뒤에는 현재형을 써요. will은 쓰지 않아요.",
+          hintUz: "\"when I\" dan keyin hozirgi zamon keladi: when I bring. \"will\" ishlatilmaydi.",
+        },
+        {
+          key: `${K}-PB8`,
+          answer: "capturing happy moments",
+          options: ["to capture happy moments", "captured happy moments", "capturing happy moments", "capture happy moments"],
+          hintKo: "You're good at 뒤에도 동사-ing: good at capturing.",
+          hintUz: "\"You're good at\" dan keyin ham -ing: good at capturing.",
+        },
+      ],
+    },
   },
 };

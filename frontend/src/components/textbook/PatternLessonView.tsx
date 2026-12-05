@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { apiFetch } from "@/lib/api";
 import { useLocale, useT } from "@/hooks/useT";
-import { pick, type PatternExample, type PatternLesson, type TextbookLessonResponse, type WordBankItem } from "@/lib/textbook";
+import { pick, type ParagraphActivity, type PatternExample, type PatternLesson, type TextbookLessonResponse, type WordBankItem } from "@/lib/textbook";
 import { isUzbekContentLocale } from "@/lib/contentLocale";
 import { Asterisk, DotGrid, Ring } from "@/components/ui/Shapes";
 import { PlayAllButton, PronunciationButton } from "./PronunciationButton";
@@ -271,6 +271,234 @@ function WordBankCard({
   );
 }
 
+
+// ─── ACTIVITY 02: questions + "Complete Your Paragraph" ───────────────────
+// Each blank is a button; tapping it shows its four options under the
+// paragraph. The right one drops into the blank, a wrong one is marked red.
+
+function ParagraphActivityView({ para }: { para: ParagraphActivity }) {
+  const t = useT("textbook");
+  const { locale } = useLocale();
+  const [filled, setFilled] = useState<Record<number, boolean>>({});
+  const [active, setActive] = useState<number>(1);
+  const [wrong, setWrong] = useState<string[]>([]);
+
+  const total = para.blanks.length;
+  const doneCount = Object.values(filled).filter(Boolean).length;
+  const allDone = total > 0 && doneCount === total;
+  const blank = para.blanks[active - 1];
+  const options = useMemo(() => (blank ? seededShuffle(blank.options, blank.key) : []), [blank]);
+  const fullText = useMemo(
+    () =>
+      para.text
+        .replace(/\{\{(\d+)\}\}/g, (_, n: string) => para.blanks[Number(n) - 1]?.answer ?? "")
+        .replace(/\s*\n\s*/g, " ")
+        .trim(),
+    [para],
+  );
+
+  function pickOption(o: string) {
+    if (!blank) return;
+    if (o === blank.answer) {
+      const next = { ...filled, [active]: true };
+      setFilled(next);
+      setWrong([]);
+      // jump to the next empty blank (wrapping around)
+      for (let k = 1; k <= total; k++) {
+        const n = ((active - 1 + k) % total) + 1;
+        if (!next[n]) {
+          setActive(n);
+          return;
+        }
+      }
+    } else {
+      setWrong((w) => [...w, o]);
+    }
+  }
+
+  // "I'm good at {{1}}. …" → text pieces and blank buttons, line by line.
+  const lines = para.text.split("\n").map((line) => line.split(/(\{\{\d+\}\})/g));
+
+  return (
+    <div className="space-y-6">
+      {(para.instructionEn || para.instructionUz) && (
+        <div className="rounded-2xl border border-border bg-surface p-5">
+          <p className="font-semibold">{para.instructionEn}</p>
+          <p className="mt-1 text-sm text-foreground/65">{pick(locale, para.instructionKo, para.instructionUz)}</p>
+        </div>
+      )}
+
+      {para.skills.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-lg font-bold">{t.skillsTitle}</h3>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {para.skills.map((sk, i) => (
+              <div key={sk.english} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+                <span className="font-serif text-sm font-bold text-gold">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-snug">{sk.english}</p>
+                  <p className="text-sm text-foreground/60">{pick(locale, sk.korean, sk.uzbek)}</p>
+                </div>
+                <PronunciationButton text={sk.english} size="sm" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {para.questions.length > 0 && (
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-bold">{t.questionsTitle}</h3>
+            <PlayAllButton texts={para.questions.map((q) => q.question)} />
+          </div>
+          <ol className="overflow-hidden rounded-2xl border border-border bg-surface">
+            {para.questions.map((q, i) => (
+              <li key={q.key} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-b-0">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-snug">{q.question}</p>
+                  <p className="text-sm text-foreground/60">{pick(locale, q.korean, q.uzbek)}</p>
+                </div>
+                <PronunciationButton text={q.question} size="sm" />
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {total > 0 && (
+        <div className="overflow-hidden rounded-3xl border border-border bg-surface card-shadow">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#eef6df] px-5 py-3 dark:bg-surface-muted">
+            <div>
+              <h3 className="text-lg font-bold">{t.completeParagraph}</h3>
+              <p className="text-xs text-foreground/60">{t.paragraphHint}</p>
+            </div>
+            <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
+              {doneCount}/{total}
+            </span>
+          </div>
+
+          {/* the paragraph */}
+          <div className="space-y-3 px-5 py-5 text-[17px] leading-[2.4]">
+            {lines.map((parts, li) => (
+              <p key={li}>
+                {parts.map((part, pi) => {
+                  const m = part.match(/^\{\{(\d+)\}\}$/);
+                  if (!m) return <span key={pi}>{part}</span>;
+                  const n = Number(m[1]);
+                  const b = para.blanks[n - 1];
+                  if (!b) return null;
+                  if (filled[n]) {
+                    return (
+                      <span key={pi} className="rounded-md bg-success-soft px-1.5 py-0.5 font-bold text-success">
+                        {b.answer}
+                      </span>
+                    );
+                  }
+                  return (
+                    <button
+                      key={pi}
+                      type="button"
+                      onClick={() => {
+                        setActive(n);
+                        setWrong([]);
+                      }}
+                      className={`mx-0.5 inline-flex min-w-[96px] items-center justify-center rounded-lg border-2 border-dashed px-2 align-middle text-sm font-bold leading-7 transition ${
+                        active === n
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-foreground/25 text-foreground/40 hover:border-primary/50"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
+              </p>
+            ))}
+          </div>
+
+          {/* options for the active blank */}
+          {!allDone && blank && !filled[active] && (
+            <div className="border-t border-border bg-surface-muted/60 px-5 py-4">
+              <p className="mb-2 text-sm font-bold text-foreground/70">
+                {t.blankLabel} {active}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {options.map((o) => {
+                  const isWrong = wrong.includes(o);
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      disabled={isWrong}
+                      onClick={() => pickOption(o)}
+                      className={`rounded-xl border px-4 py-2.5 text-left font-semibold transition ${
+                        isWrong
+                          ? "border-danger/40 bg-danger-soft text-danger line-through"
+                          : "border-border bg-surface hover:border-primary/50 hover:text-primary"
+                      }`}
+                    >
+                      {o}
+                    </button>
+                  );
+                })}
+              </div>
+              {wrong.length > 0 && <p className="mt-2 text-xs font-semibold text-danger">{t.tryAgainShort}</p>}
+            </div>
+          )}
+
+          {/* why the last filled answer is right */}
+          {doneCount > 0 && !allDone && (() => {
+            const last = Object.keys(filled).map(Number).filter((n) => filled[n]).pop();
+            const lb = last ? para.blanks[last - 1] : null;
+            const hint = lb ? pick(locale, lb.hintKo, lb.hintUz) : "";
+            return hint ? (
+              <p className="border-t border-border px-5 py-3 text-sm text-success">
+                ✅ <span className="font-bold">{lb!.answer}</span> — {hint}
+              </p>
+            ) : null;
+          })()}
+
+          {allDone && (
+            <div className="border-t border-border px-5 py-4">
+              <p className="font-bold text-success">🎉 {t.paragraphDone}</p>
+              <div className="mt-2 flex items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5">
+                <p className="flex-1 text-sm text-foreground/70">{pick(locale, para.textKo, para.textUz)}</p>
+                <PronunciationButton text={fullText} size="sm" />
+              </div>
+              <ul className="mt-3 space-y-1 text-xs text-foreground/60">
+                {para.blanks.map((b, i) => (
+                  <li key={b.key}>
+                    <span className="font-bold">
+                      {i + 1}. {b.answer}
+                    </span>{" "}
+                    — {pick(locale, b.hintKo, b.hintUz)}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilled({});
+                  setActive(1);
+                  setWrong([]);
+                }}
+                className="mt-3 rounded-full border border-border px-4 py-1.5 text-sm font-bold text-foreground/70 hover:border-primary/40"
+              >
+                {t.resetParagraph}
+              </button>
+            </div>
+          )}
+          <p className="px-5 pb-4 text-xs text-foreground/45">{t.paragraphNote}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── page ─────────────────────────────────────────────────────────────────
 
 export function PatternLessonView({
@@ -306,6 +534,7 @@ export function PatternLessonView({
     ...(p.activity && (p.activity.wordBank.length || p.activity.expressions.length)
       ? [{ id: "activity", label: `4 · ${p.activity.title || "Activity"}` }]
       : []),
+    ...(p.paragraph ? [{ id: "paragraph", label: `5 · ${p.paragraph.title || "Activity 02"}` }] : []),
   ];
 
   return (
@@ -685,6 +914,13 @@ export function PatternLessonView({
                 </div>
               </div>
             )}
+          </Section>
+        )}
+
+        {/* 5. ACTIVITY 02 */}
+        {p.paragraph && (
+          <Section id="paragraph" number="5" title={p.paragraph.title || "Activity 02"} subtitle={t.paragraphSubtitle}>
+            <ParagraphActivityView para={p.paragraph} />
           </Section>
         )}
       </div>

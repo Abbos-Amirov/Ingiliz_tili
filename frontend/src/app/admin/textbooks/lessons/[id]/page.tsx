@@ -309,6 +309,19 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+const emptyParagraph = (): NonNullable<AdminPatternLesson["paragraph"]> => ({
+  title: "",
+  instructionEn: "",
+  instructionKo: "",
+  instructionUz: "",
+  skills: [],
+  questions: [],
+  text: "",
+  textKo: "",
+  textUz: "",
+  blanks: [],
+});
+
 const emptyPattern = (): AdminPatternLesson => ({
   subtitle: "",
   subtitleKo: "",
@@ -341,6 +354,7 @@ function PatternEditor({
       fn(d.pattern);
     });
   const act = p.activity ?? emptyPattern().activity!;
+  const para = p.paragraph ?? null;
 
   return (
     <>
@@ -561,6 +575,103 @@ function PatternEditor({
           }
         />
       </Section>
+
+      {/* ACTIVITY 02 — Complete Your Paragraph */}
+      <Section
+        id="p-paragraph"
+        title={t.secParagraph}
+        hint={t.paragraphHint}
+        count={para?.blanks.length ?? 0}
+        warn={warnAt("pattern.paragraph", true)}
+      >
+        {!para ? (
+          <AddButton label={t.addParagraph} onClick={() => ep((x) => void (x.paragraph = emptyParagraph()))} />
+        ) : (
+          <>
+            <Field label={t.fActivityTitle} value={para.title} onChange={(v) => ep((x) => void (x.paragraph!.title = v))} />
+            <div className="grid gap-2 lg:grid-cols-3">
+              <TextArea label={t.fInstructionEn} value={para.instructionEn} onChange={(v) => ep((x) => void (x.paragraph!.instructionEn = v))} />
+              <TextArea label={t.fInstructionKo} value={para.instructionKo} onChange={(v) => ep((x) => void (x.paragraph!.instructionKo = v))} />
+              <TextArea label={t.fInstructionUz} value={para.instructionUz} onChange={(v) => ep((x) => void (x.paragraph!.instructionUz = v))} />
+            </div>
+
+            <p className="pt-2 text-xs font-extrabold uppercase tracking-wider text-foreground/50">{t.skillsLabel}</p>
+            {para.skills.map((sk, i) => (
+              <Row key={i} index={i} warn={[]} onRemove={() => ep((x) => void x.paragraph!.skills.splice(i, 1))}>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Field label={t.fEnglish} value={sk.english} onChange={(v) => ep((x) => void (x.paragraph!.skills[i].english = v))} />
+                  <Field label={t.fKorean} value={sk.korean} onChange={(v) => ep((x) => void (x.paragraph!.skills[i].korean = v))} />
+                  <Field label={t.fUzbek} value={sk.uzbek} onChange={(v) => ep((x) => void (x.paragraph!.skills[i].uzbek = v))} />
+                </div>
+              </Row>
+            ))}
+            <AddButton label={t.add} onClick={() => ep((x) => void x.paragraph!.skills.push({ english: "", korean: "", uzbek: "" }))} />
+
+            <p className="pt-2 text-xs font-extrabold uppercase tracking-wider text-foreground/50">{t.questionsLabel}</p>
+            {para.questions.map((q, i) => (
+              <Row key={q.key || i} index={i} warn={warnAt(`pattern.paragraph.questions.${i}`)} onRemove={() => ep((x) => void x.paragraph!.questions.splice(i, 1))}>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Field label={t.fQuestion} value={q.question} onChange={(v) => ep((x) => void (x.paragraph!.questions[i].question = v))} />
+                  <Field label={t.fKorean} value={q.korean} onChange={(v) => ep((x) => void (x.paragraph!.questions[i].korean = v))} />
+                  <Field label={t.fUzbek} value={q.uzbek} onChange={(v) => ep((x) => void (x.paragraph!.questions[i].uzbek = v))} />
+                </div>
+              </Row>
+            ))}
+            <AddButton label={t.add} onClick={() => ep((x) => void x.paragraph!.questions.push({ key: tmpKey(), question: "", korean: "", uzbek: "" }))} />
+
+            <p className="pt-2 text-xs font-extrabold uppercase tracking-wider text-foreground/50">{t.paragraphTextLabel}</p>
+            <TextArea label={t.fParagraphText} rows={5} value={para.text} onChange={(v) => ep((x) => void (x.paragraph!.text = v))} />
+            <div className="grid gap-2 lg:grid-cols-2">
+              <TextArea label={t.fParagraphKo} value={para.textKo} onChange={(v) => ep((x) => void (x.paragraph!.textKo = v))} />
+              <TextArea label={t.fParagraphUz} value={para.textUz} onChange={(v) => ep((x) => void (x.paragraph!.textUz = v))} />
+            </div>
+            {para.blanks.map((b, i) => {
+              const others = new Set(para.blanks.filter((_, k) => k !== i).flatMap((o) => o.options));
+              const problems = [
+                ...(b.options.length !== 4 || new Set(b.options).size !== 4 ? [t.blankNeedsFour] : []),
+                ...(b.answer && !b.options.includes(b.answer) ? [t.blankAnswerMissing] : []),
+                ...(b.options.some((o) => others.has(o)) ? [t.blankDuplicate] : []),
+                ...(para.text.includes(`{{${i + 1}}}`) ? [] : [tf(t.blankNotInText, { n: i + 1 })]),
+              ];
+              return (
+                <Row
+                  key={b.key || i}
+                  index={i}
+                  warn={[...warnAt(`pattern.paragraph.blanks.${i}`), ...problems]}
+                  onRemove={() => ep((x) => void x.paragraph!.blanks.splice(i, 1))}
+                >
+                  <Field label={t.fBlankAnswer} value={b.answer} onChange={(v) => ep((x) => void (x.paragraph!.blanks[i].answer = v))} />
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {[0, 1, 2, 3].map((k) => (
+                      <Field
+                        key={k}
+                        label={`${t.fOption} ${k + 1}`}
+                        value={b.options[k] ?? ""}
+                        onChange={(v) =>
+                          ep((x) => {
+                            const opts = [...x.paragraph!.blanks[i].options];
+                            while (opts.length < 4) opts.push("");
+                            opts[k] = v;
+                            x.paragraph!.blanks[i].options = opts;
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <Field label={t.fHintKo} value={b.hintKo} onChange={(v) => ep((x) => void (x.paragraph!.blanks[i].hintKo = v))} />
+                    <Field label={t.fHintUz} value={b.hintUz} onChange={(v) => ep((x) => void (x.paragraph!.blanks[i].hintUz = v))} />
+                  </div>
+                </Row>
+              );
+            })}
+            <AddButton
+              label={t.addBlank}
+              onClick={() => ep((x) => void x.paragraph!.blanks.push({ key: tmpKey(), answer: "", options: ["", "", "", ""], hintKo: "", hintUz: "" }))}
+            />
+          </>
+        )}
+      </Section>
     </>
   );
 }
@@ -726,6 +837,8 @@ function EditorContent() {
     advanced: t.secAdvanced,
     activity: t.secActivity,
     wordBank: t.wordBankLabel,
+    paragraph: t.secParagraph,
+    blanks: t.blanksLabel,
     examples: t.examplesLabel,
   };
   const FIELD_LABEL: Record<string, string> = {
@@ -798,6 +911,7 @@ function EditorContent() {
       warn: warnAt("pattern.advanced").length,
     },
     { id: "p-activity", label: t.secActivity, n: pl?.activity?.wordBank.length ?? 0, warn: warnAt("pattern.activity").length },
+    { id: "p-paragraph", label: t.secParagraph, n: pl?.paragraph?.blanks.length ?? 0, warn: warnAt("pattern.paragraph").length },
   ];
   const classicSections = [
     { id: "video", label: t.secVideo, warn: 0 },
