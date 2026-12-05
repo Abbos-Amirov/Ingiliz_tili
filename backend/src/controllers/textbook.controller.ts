@@ -14,6 +14,7 @@ import {
   computeChecklist,
   fillPrompt,
   isBlankCorrect,
+  isSentenceCorrect,
   lessonAudioMap,
   lessonSpeakableTexts,
 } from "../services/textbook.service";
@@ -116,19 +117,59 @@ function publicLesson(lesson: TextbookLessonDoc) {
     })),
     sentencePractice: lesson.sentencePractice ?? [],
     freeTalk: lesson.freeTalk ?? [],
+    format: lesson.format ?? "classic",
+    // Pattern lessons: everything is display content except the drill
+    // answer variants (checked by checkPatternItem).
+    pattern: lesson.pattern
+      ? {
+          // plain object (the lesson is a hydrated Mongoose document)
+          ...(JSON.parse(JSON.stringify(lesson.pattern)) as NonNullable<TextbookLessonDoc["pattern"]>),
+          patterns: (lesson.pattern.patterns ?? []).map((p) => ({
+            key: p.key,
+            formula: p.formula,
+            formulaUz: p.formulaUz,
+            meaningKo: p.meaningKo,
+            meaningUz: p.meaningUz,
+            explanationKo: p.explanationKo,
+            explanationUz: p.explanationUz,
+            tipKo: p.tipKo,
+            tipUz: p.tipUz,
+            examples: (p.examples ?? []).map(({ key, english, korean, uzbek }) => ({ key, english, korean, uzbek })),
+          })),
+        }
+      : null,
   };
+}
+
+type PatternKeys = {
+  patterns?: { examples?: { key: string }[] | null }[] | null;
+  activity?: { wordBank?: { key: string }[] | null } | null;
+} | null;
+
+function patternItemKeys(pattern: PatternKeys | undefined): string[] {
+  if (!pattern) return [];
+  return [
+    ...(pattern.patterns ?? []).flatMap((p) => (p.examples ?? []).map((e) => e.key)),
+    ...(pattern.activity?.wordBank ?? []).map((w) => w.key),
+  ];
 }
 
 function progressSummary(
   lesson: Pick<TextbookLessonDoc, "puzzles" | "storyQuestions"> & {
     selfTransform?: { rows: { key: string; given?: boolean | null }[] }[] | null;
+    pattern?: PatternKeys;
   },
   progress: { completedExercises: string[]; storyAnswers: { isCorrect: boolean }[] } | null,
 ) {
   // completedExercises holds both puzzle-row and self-transform-row keys.
   const done = new Set(progress?.completedExercises ?? []);
   const puzzleKeys = lesson.puzzles.flatMap((p) => p.rows.map((r) => r.key));
-  const drillKeys = (lesson.selfTransform ?? []).flatMap((b) => b.rows.filter((r) => !r.given).map((r) => r.key));
+  // Pattern lessons count their "say it in English" drills and word-bank
+  // items as drills too.
+  const drillKeys = [
+    ...(lesson.selfTransform ?? []).flatMap((b) => b.rows.filter((r) => !r.given).map((r) => r.key)),
+    ...patternItemKeys(lesson.pattern),
+  ];
   const puzzleTotal = puzzleKeys.length;
   const storyTotal = lesson.storyQuestions.length * 3;
   return {
@@ -152,7 +193,9 @@ export const listTextbookBooks: RequestHandler = async (req, res, next) => {
   try {
     const books = await TextbookBook.find().select(BOOK_LIST_FIELDS).sort({ level: 1 }).lean();
     const lessons = await TextbookLesson.find({ status: "published" })
-      .select("level puzzles.rows.key storyQuestions.key selfTransform.rows.key selfTransform.rows.given")
+      .select(
+        "level puzzles.rows.key storyQuestions.key selfTransform.rows.key selfTransform.rows.given pattern.patterns.examples.key pattern.activity.wordBank.key",
+      )
       .lean();
     const byLesson = await userProgressByLesson(req.user!.id, lessons.map((l) => l._id));
     res.json({
@@ -197,6 +240,9 @@ export const listTextbookLessons: RequestHandler = async (req, res, next) => {
         titleKo: l.titleKo,
         titleUz: l.titleUz,
         keywordCount: l.keywords.length,
+        format: l.format ?? "classic",
+        patternCount: l.pattern?.patterns?.length ?? 0,
+        subtitle: l.pattern?.subtitle ?? "",
         ...progressSummary(l, byLesson.get(String(l._id)) ?? null),
       })),
     });
@@ -347,6 +393,50 @@ export const checkDrill: RequestHandler = async (req, res, next) => {
     // Show the book's spelling of the accepted answer that matched.
     const matched = isCorrect ? row.answers.find((a) => isBlankCorrect(answer, [a])) ?? row.answers[0] : null;
     res.json({ isCorrect, correctAnswer: matched });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/textbook/books/:level/lessons/:lessonNumber/pattern-check  { itemKey, answer, reveal? }
+// Pattern lessons. itemKey is either a pattern example (the learner sees the
+// Korean/Uzbek meaning and types the English sentence) or a word-bank item
+// (the learner picks the meaning of the bold word; answer = the picked
+// meaning). Correct answers complete the item.
+export const checkPatternItem: RequestHandler = async (req, res, next) => {
+  try {
+    const userId = req.user!.id;
+    const { itemKey, answer, reveal } = req.body ?? {};
+    const lesson = await findLesson(req.params.level, req.params.lessonNumber);
+    if (!lesson?.pattern) {
+      res.status(404).json({ error: "Lesson not found" });
+      return;
+    }
+    const example = (lesson.pattern.patterns ?? []).flatMap((p) => p.examples ?? []).find((e) => e.key === itemKey);
+    const word = (lesson.pattern.activity?.wordBank ?? []).find((w) => w.key === itemKey);
+    if (!example && !word) {
+      res.status(400).json({ error: "Unknown exercise" });
+      return;
+    }
+    if (reveal === true) {
+      res.json({ isCorrect: false, correctAnswer: example ? example.english : word!.term });
+      return;
+    }
+    if (typeof answer !== "string" || answer.trim().length === 0 || answer.length > 300) {
+      res.status(400).json({ error: "answer is required" });
+      return;
+    }
+    const isCorrect = example
+      ? isSentenceCorrect(answer, [example.english, ...(example.answers ?? [])])
+      : [word!.meaningKo, word!.meaningUz].some((m) => m && m.trim() === answer.trim());
+    if (isCorrect) {
+      await UserLessonProgress.findOneAndUpdate(
+        { userId, lessonId: lesson._id },
+        { $addToSet: { completedExercises: itemKey }, $set: { updatedAt: new Date() } },
+        { upsert: true },
+      );
+    }
+    res.json({ isCorrect, correctAnswer: isCorrect && example ? example.english : null });
   } catch (err) {
     next(err);
   }

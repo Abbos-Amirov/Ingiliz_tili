@@ -20,6 +20,7 @@ import {
   TRANSFORMS,
   VERB_TYPES,
   type AdminLesson,
+  type AdminPatternLesson,
 } from "@/lib/adminTextbook";
 
 const card =
@@ -45,6 +46,7 @@ const EDITABLE = [
   "selfTransform",
   "sentencePractice",
   "freeTalk",
+  "pattern",
   "aiWarnings",
 ] as const;
 
@@ -254,6 +256,315 @@ function Section({
   );
 }
 
+// ─── "pattern" lessons (Lv.1+) editor ─────────────────────────────────────
+
+function TextArea({
+  label,
+  value,
+  onChange,
+  rows = 3,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  rows?: number;
+}) {
+  return (
+    <label className="block text-[11px] font-bold text-foreground/55">
+      {label}
+      <textarea
+        value={value}
+        rows={rows}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} mt-1 resize-y font-normal leading-relaxed text-foreground`}
+      />
+    </label>
+  );
+}
+
+// Comma-separated list (dialogue speakers, bold phrases).
+function ListField({ label, value, onChange }: { label: string; value: string[]; onChange: (v: string[]) => void }) {
+  const [text, setText] = useState(value.join(", "));
+  return (
+    <label className="block text-[11px] font-bold text-foreground/55">
+      {label}
+      <input
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean));
+        }}
+        className={`${inputCls} mt-1 font-normal text-foreground`}
+      />
+    </label>
+  );
+}
+
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className={smallBtn} onClick={onClick}>
+      <AdminIcon name="plus" className="h-3.5 w-3.5" />
+      {label}
+    </button>
+  );
+}
+
+const emptyPattern = (): AdminPatternLesson => ({
+  subtitle: "",
+  subtitleKo: "",
+  subtitleUz: "",
+  iceBreaking: [],
+  patterns: [],
+  dialogueSpeakers: [],
+  dialogue: [],
+  dialogueOpenLine: "",
+  advanced: [],
+  activity: { title: "Get Ready to Talk!", situationEn: "", situationKo: "", situationUz: "", wordBank: [], expressions: [] },
+});
+
+function PatternEditor({
+  draft,
+  edit,
+  warnAt,
+}: {
+  draft: Editable;
+  edit: (fn: (d: Editable) => void) => void;
+  warnAt: (path: string, exact?: boolean) => string[];
+}) {
+  const t = useAdminT("tbEditor");
+  const p = draft.pattern ?? emptyPattern();
+  // Every edit goes through the lesson's `pattern` object (created on first edit).
+  const ep = (fn: (pl: AdminPatternLesson) => void) =>
+    edit((d) => {
+      d.pattern ??= emptyPattern();
+      d.pattern.activity ??= emptyPattern().activity;
+      fn(d.pattern);
+    });
+  const act = p.activity ?? emptyPattern().activity!;
+
+  return (
+    <>
+      {/* subtitle + ice breaking */}
+      <Section id="p-ice" title={t.secIce} hint={t.iceHint} count={p.iceBreaking.length} warn={warnAt("pattern.iceBreaking", true)}>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Field label={t.fSubtitle} value={p.subtitle} onChange={(v) => ep((x) => void (x.subtitle = v))} />
+          <Field label={t.fSubtitleKo} value={p.subtitleKo} onChange={(v) => ep((x) => void (x.subtitleKo = v))} />
+          <Field label={t.fSubtitleUz} value={p.subtitleUz} onChange={(v) => ep((x) => void (x.subtitleUz = v))} />
+        </div>
+        {p.iceBreaking.map((q, i) => (
+          <Row key={q.key || i} index={i} warn={warnAt(`pattern.iceBreaking.${i}`)} onRemove={() => ep((x) => void x.iceBreaking.splice(i, 1))}>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Field label={t.fQuestion} value={q.question} onChange={(v) => ep((x) => void (x.iceBreaking[i].question = v))} />
+              <Field label={t.fMeaningKo} value={q.meaningKo} onChange={(v) => ep((x) => void (x.iceBreaking[i].meaningKo = v))} />
+              <Field label={t.fMeaningUz} value={q.meaningUz} onChange={(v) => ep((x) => void (x.iceBreaking[i].meaningUz = v))} />
+            </div>
+          </Row>
+        ))}
+        <AddButton label={t.add} onClick={() => ep((x) => void x.iceBreaking.push({ key: tmpKey(), question: "", meaningKo: "", meaningUz: "" }))} />
+      </Section>
+
+      {/* patterns */}
+      <Section id="p-patterns" title={t.secPatterns} hint={t.patternsHint} count={p.patterns.length} warn={warnAt("pattern.patterns", true)}>
+        {p.patterns.map((pt, i) => (
+          <div key={pt.key || i} className="rounded-2xl bg-[#faf7ff] p-3 dark:bg-surface-muted/50 sm:p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-extrabold">
+                {tf(t.patternN, { n: i + 1 })} · {pt.formula || "—"}
+              </p>
+              <button onClick={() => ep((x) => void x.patterns.splice(i, 1))} className="rounded-lg p-1 text-foreground/35 hover:bg-danger-soft hover:text-danger">
+                <AdminIcon name="trash" className="h-4 w-4" />
+              </button>
+            </div>
+            {warnAt(`pattern.patterns.${i}`, true).map((w) => (
+              <p key={w} className="mb-2 text-xs font-semibold text-amber-800 dark:text-amber-300">⚠ {w}</p>
+            ))}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label={t.fFormula} value={pt.formula} onChange={(v) => ep((x) => void (x.patterns[i].formula = v))} />
+              <Field label={t.fFormulaUz} value={pt.formulaUz} onChange={(v) => ep((x) => void (x.patterns[i].formulaUz = v))} />
+              <Field label={t.fMeaningKo} value={pt.meaningKo} onChange={(v) => ep((x) => void (x.patterns[i].meaningKo = v))} />
+              <Field label={t.fMeaningUz} value={pt.meaningUz} onChange={(v) => ep((x) => void (x.patterns[i].meaningUz = v))} />
+            </div>
+            <div className="mt-2 grid gap-2 lg:grid-cols-2">
+              <TextArea label={t.fExplanationKo} rows={5} value={pt.explanationKo} onChange={(v) => ep((x) => void (x.patterns[i].explanationKo = v))} />
+              <TextArea label={t.fExplanationUz} rows={5} value={pt.explanationUz} onChange={(v) => ep((x) => void (x.patterns[i].explanationUz = v))} />
+              <Field label={t.fTipKo} value={pt.tipKo} onChange={(v) => ep((x) => void (x.patterns[i].tipKo = v))} />
+              <Field label={t.fTipUz} value={pt.tipUz} onChange={(v) => ep((x) => void (x.patterns[i].tipUz = v))} />
+            </div>
+            <p className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-wider text-foreground/50">{t.examplesLabel}</p>
+            <div className="space-y-2">
+              {pt.examples.map((e, j) => (
+                <Row
+                  key={e.key || j}
+                  index={j}
+                  warn={warnAt(`pattern.patterns.${i}.examples.${j}`)}
+                  onRemove={() => ep((x) => void x.patterns[i].examples.splice(j, 1))}
+                >
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Field label={t.fEnglish} value={e.english} onChange={(v) => ep((x) => void (x.patterns[i].examples[j].english = v))} />
+                    <Field label={t.fKorean} value={e.korean} onChange={(v) => ep((x) => void (x.patterns[i].examples[j].korean = v))} />
+                    <Field label={t.fUzbek} value={e.uzbek} onChange={(v) => ep((x) => void (x.patterns[i].examples[j].uzbek = v))} />
+                  </div>
+                </Row>
+              ))}
+              <AddButton
+                label={t.addRow}
+                onClick={() => ep((x) => void x.patterns[i].examples.push({ key: tmpKey(), english: "", answers: [], korean: "", uzbek: "" }))}
+              />
+            </div>
+          </div>
+        ))}
+        <AddButton
+          label={t.addPattern}
+          onClick={() =>
+            ep((x) =>
+              void x.patterns.push({
+                key: tmpKey(),
+                formula: "",
+                formulaUz: "",
+                meaningKo: "",
+                meaningUz: "",
+                explanationKo: "",
+                explanationUz: "",
+                tipKo: "",
+                tipUz: "",
+                examples: [],
+              }),
+            )
+          }
+        />
+      </Section>
+
+      {/* dialogue */}
+      <Section id="p-dialogue" title={t.secDialogue} hint={t.dialogueHint} count={p.dialogue.length} warn={warnAt("pattern.dialogue", true)}>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <ListField label={t.fSpeakers} value={p.dialogueSpeakers} onChange={(v) => ep((x) => void (x.dialogueSpeakers = v))} />
+          <Field label={t.fOpenLine} value={p.dialogueOpenLine} onChange={(v) => ep((x) => void (x.dialogueOpenLine = v))} />
+        </div>
+        {p.dialogue.map((d, i) => (
+          <Row key={d.key || i} index={i} warn={warnAt(`pattern.dialogue.${i}`)} onRemove={() => ep((x) => void x.dialogue.splice(i, 1))}>
+            <div className="grid gap-2 sm:grid-cols-[140px_1fr]">
+              <Field label={t.fSpeaker} value={d.speaker} onChange={(v) => ep((x) => void (x.dialogue[i].speaker = v))} />
+              <Field label={t.fEnglish} value={d.english} onChange={(v) => ep((x) => void (x.dialogue[i].english = v))} />
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <Field label={t.fKorean} value={d.korean} onChange={(v) => ep((x) => void (x.dialogue[i].korean = v))} />
+              <Field label={t.fUzbek} value={d.uzbek} onChange={(v) => ep((x) => void (x.dialogue[i].uzbek = v))} />
+              <ListField label={t.fHighlights} value={d.highlights} onChange={(v) => ep((x) => void (x.dialogue[i].highlights = v))} />
+            </div>
+          </Row>
+        ))}
+        <AddButton
+          label={t.addRow}
+          onClick={() =>
+            ep((x) =>
+              void x.dialogue.push({ key: tmpKey(), speaker: x.dialogueSpeakers[x.dialogue.length % 2] ?? "", english: "", korean: "", uzbek: "", highlights: [] }),
+            )
+          }
+        />
+      </Section>
+
+      {/* advanced */}
+      <Section id="p-advanced" title={t.secAdvanced} hint={t.advancedHint} count={p.advanced.reduce((n, g) => n + g.items.length, 0)} warn={warnAt("pattern.advanced", true)}>
+        {p.advanced.map((g, i) => (
+          <div key={g.key || i} className="rounded-2xl bg-[#faf7ff] p-3 dark:bg-surface-muted/50 sm:p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-sm font-extrabold">
+                {tf(t.block, { n: i + 1 })} ·
+                <select
+                  value={g.patternKey}
+                  onChange={(e) => ep((x) => void (x.advanced[i].patternKey = e.target.value))}
+                  className={`${inputCls} w-auto py-1.5 font-normal`}
+                >
+                  <option value="">—</option>
+                  {p.patterns.map((pt, k) => (
+                    <option key={pt.key || k} value={pt.key}>
+                      {k + 1}. {pt.formula}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => ep((x) => void x.advanced.splice(i, 1))} className="rounded-lg p-1 text-foreground/35 hover:bg-danger-soft hover:text-danger">
+                <AdminIcon name="trash" className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {g.items.map((it, j) => (
+                <Row key={it.key || j} index={j} warn={warnAt(`pattern.advanced.${i}.items.${j}`)} onRemove={() => ep((x) => void x.advanced[i].items.splice(j, 1))}>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Field label={t.fEnglish} value={it.english} onChange={(v) => ep((x) => void (x.advanced[i].items[j].english = v))} />
+                    <Field label={t.fKorean} value={it.korean} onChange={(v) => ep((x) => void (x.advanced[i].items[j].korean = v))} />
+                    <Field label={t.fUzbek} value={it.uzbek} onChange={(v) => ep((x) => void (x.advanced[i].items[j].uzbek = v))} />
+                  </div>
+                </Row>
+              ))}
+              <AddButton label={t.addRow} onClick={() => ep((x) => void x.advanced[i].items.push({ key: tmpKey(), english: "", korean: "", uzbek: "" }))} />
+            </div>
+          </div>
+        ))}
+        <AddButton label={t.addBlock} onClick={() => ep((x) => void x.advanced.push({ key: tmpKey(), patternKey: "", items: [] }))} />
+      </Section>
+
+      {/* activity */}
+      <Section id="p-activity" title={t.secActivity} hint={t.activityHint} count={act.wordBank.length} warn={warnAt("pattern.activity", true)}>
+        <Field label={t.fActivityTitle} value={act.title} onChange={(v) => ep((x) => void (x.activity!.title = v))} />
+        <div className="grid gap-2 lg:grid-cols-3">
+          <TextArea label={t.fSituationEn} value={act.situationEn} onChange={(v) => ep((x) => void (x.activity!.situationEn = v))} />
+          <TextArea label={t.fSituationKo} value={act.situationKo} onChange={(v) => ep((x) => void (x.activity!.situationKo = v))} />
+          <TextArea label={t.fSituationUz} value={act.situationUz} onChange={(v) => ep((x) => void (x.activity!.situationUz = v))} />
+        </div>
+        <p className="pt-2 text-xs font-extrabold uppercase tracking-wider text-foreground/50">{t.wordBankLabel}</p>
+        {act.wordBank.map((w, i) => (
+          <Row key={w.key || i} index={i} warn={warnAt(`pattern.activity.wordBank.${i}`)} onRemove={() => ep((x) => void x.activity!.wordBank.splice(i, 1))}>
+            <div className="grid gap-2 sm:grid-cols-[1fr_200px]">
+              <Field
+                label={t.fSentence}
+                value={w.sentence}
+                invalid={w.term && !w.sentence.toLowerCase().includes(w.term.toLowerCase()) ? t.termMissing : undefined}
+                onChange={(v) => ep((x) => void (x.activity!.wordBank[i].sentence = v))}
+              />
+              <Field label={t.fTerm} value={w.term} onChange={(v) => ep((x) => void (x.activity!.wordBank[i].term = v))} />
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label={t.fMeaningKo} value={w.meaningKo} onChange={(v) => ep((x) => void (x.activity!.wordBank[i].meaningKo = v))} />
+              <Field label={t.fMeaningUz} value={w.meaningUz} onChange={(v) => ep((x) => void (x.activity!.wordBank[i].meaningUz = v))} />
+              <Field label={t.fSentenceKo} value={w.sentenceKo} onChange={(v) => ep((x) => void (x.activity!.wordBank[i].sentenceKo = v))} />
+              <Field label={t.fSentenceUz} value={w.sentenceUz} onChange={(v) => ep((x) => void (x.activity!.wordBank[i].sentenceUz = v))} />
+            </div>
+          </Row>
+        ))}
+        <AddButton
+          label={t.add}
+          onClick={() =>
+            ep((x) => void x.activity!.wordBank.push({ key: tmpKey(), sentence: "", term: "", meaningKo: "", meaningUz: "", sentenceKo: "", sentenceUz: "" }))
+          }
+        />
+        <p className="pt-2 text-xs font-extrabold uppercase tracking-wider text-foreground/50">{t.expressionsLabel}</p>
+        {act.expressions.map((x, i) => (
+          <Row key={i} index={i} warn={[]} onRemove={() => ep((y) => void y.activity!.expressions.splice(i, 1))}>
+            <div className="grid gap-2 sm:grid-cols-[160px_1fr] lg:grid-cols-[160px_1fr_1fr_1fr]">
+              <Field label={t.fLabel} value={x.label} onChange={(v) => ep((y) => void (y.activity!.expressions[i].label = v))} />
+              <Field label={t.fFormula} value={x.formula} onChange={(v) => ep((y) => void (y.activity!.expressions[i].formula = v))} />
+              <Field label={t.fMeaningKo} value={x.meaningKo} onChange={(v) => ep((y) => void (y.activity!.expressions[i].meaningKo = v))} />
+              <Field label={t.fMeaningUz} value={x.meaningUz} onChange={(v) => ep((y) => void (y.activity!.expressions[i].meaningUz = v))} />
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <Field label={t.fExample} value={x.example} onChange={(v) => ep((y) => void (y.activity!.expressions[i].example = v))} />
+              <Field label={t.fKorean} value={x.exampleKo} onChange={(v) => ep((y) => void (y.activity!.expressions[i].exampleKo = v))} />
+              <Field label={t.fUzbek} value={x.exampleUz} onChange={(v) => ep((y) => void (y.activity!.expressions[i].exampleUz = v))} />
+            </div>
+          </Row>
+        ))}
+        <AddButton
+          label={t.add}
+          onClick={() =>
+            ep((y) => void y.activity!.expressions.push({ label: "", formula: "", meaningKo: "", meaningUz: "", example: "", exampleKo: "", exampleUz: "" }))
+          }
+        />
+      </Section>
+    </>
+  );
+}
+
 // ─── page ─────────────────────────────────────────────────────────────────
 
 function EditorContent() {
@@ -409,6 +720,13 @@ function EditorContent() {
     sentencePractice: t.secPractice,
     freeTalk: t.secFreeTalk,
     shared: t.secShared,
+    iceBreaking: t.secIce,
+    patterns: t.secPatterns,
+    dialogue: t.secDialogue,
+    advanced: t.secAdvanced,
+    activity: t.secActivity,
+    wordBank: t.wordBankLabel,
+    examples: t.examplesLabel,
   };
   const FIELD_LABEL: Record<string, string> = {
     word: t.fWord,
@@ -444,7 +762,7 @@ function EditorContent() {
     path
       ? path
           .split(".")
-          .filter((p) => p !== "rows")
+          .filter((p) => p !== "rows" && p !== "pattern" && p !== "items")
           .map((p) =>
             /^\d+$/.test(p)
               ? String(Number(p) + 1)
@@ -465,7 +783,23 @@ function EditorContent() {
     );
 
   const published = lesson.status === "published";
-  const sections = [
+  const isPattern = lesson.format === "pattern";
+  const pl = draft.pattern;
+  const patternSections = [
+    { id: "video", label: t.secVideo, warn: 0 },
+    { id: "basics", label: t.secBasics, warn: ["title", "titleKo", "titleUz", "lessonNumber"].flatMap((p) => warnAt(p)).length },
+    { id: "p-ice", label: t.secIce, n: pl?.iceBreaking.length ?? 0, warn: warnAt("pattern.iceBreaking").length },
+    { id: "p-patterns", label: t.secPatterns, n: pl?.patterns.length ?? 0, warn: warnAt("pattern.patterns").length },
+    { id: "p-dialogue", label: t.secDialogue, n: pl?.dialogue.length ?? 0, warn: warnAt("pattern.dialogue").length },
+    {
+      id: "p-advanced",
+      label: t.secAdvanced,
+      n: pl?.advanced.reduce((a, g) => a + g.items.length, 0) ?? 0,
+      warn: warnAt("pattern.advanced").length,
+    },
+    { id: "p-activity", label: t.secActivity, n: pl?.activity?.wordBank.length ?? 0, warn: warnAt("pattern.activity").length },
+  ];
+  const classicSections = [
     { id: "video", label: t.secVideo, warn: 0 },
     {
       id: "basics",
@@ -518,6 +852,7 @@ function EditorContent() {
     },
     { id: "shared", label: t.secShared, warn: warnAt("shared").length },
   ];
+  const sections = isPattern ? patternSections : classicSections;
 
   return (
     <div className="mx-auto max-w-[1100px] space-y-5 pb-24">
@@ -703,6 +1038,10 @@ function EditorContent() {
           </div>
         </Section>
 
+        {isPattern && <PatternEditor draft={draft} edit={edit} warnAt={warnAt} />}
+
+        {!isPattern && (
+          <>
         {/* keywords */}
         <Section
           id="keywords"
@@ -1444,6 +1783,8 @@ function EditorContent() {
             })}
           </p>
         </Section>
+          </>
+        )}
       </div>
 
       {/* floating save bar */}

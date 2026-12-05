@@ -76,3 +76,62 @@ export interface TextbookLessonSeed {
   sentencePractice?: { key: string; english: string; pronunciationKo: string; korean: string; uzbek: string }[];
   freeTalk?: { key: string; question: string; pronunciationKo: string; meaningKo: string; meaningUz: string }[];
 }
+
+// ─── "pattern" lessons (Lv.1+, see models/TextbookLesson.ts) ───────────────
+
+export interface PatternLessonContent {
+  subtitle: string;
+  subtitleKo: string;
+  subtitleUz: string;
+  iceBreaking: { key: string; question: string; meaningKo: string; meaningUz: string }[];
+  patterns: {
+    key: string;
+    formula: string;
+    formulaUz: string;
+    meaningKo: string;
+    meaningUz: string;
+    explanationKo: string;
+    explanationUz: string;
+    tipKo: string;
+    tipUz: string;
+    examples: { key: string; english: string; answers: string[]; korean: string; uzbek: string }[];
+  }[];
+  dialogueSpeakers: string[];
+  dialogue: { key: string; speaker: string; english: string; korean: string; uzbek: string; highlights: string[] }[];
+  dialogueOpenLine: string;
+  advanced: { key: string; patternKey: string; items: { key: string; english: string; korean: string; uzbek: string }[] }[];
+  activity: {
+    title: string;
+    situationEn: string;
+    situationKo: string;
+    situationUz: string;
+    wordBank: {
+      key: string;
+      sentence: string;
+      term: string;
+      meaningKo: string;
+      meaningUz: string;
+      sentenceKo: string;
+      sentenceUz: string;
+    }[];
+    expressions: {
+      label: string;
+      formula: string;
+      meaningKo: string;
+      meaningUz: string;
+      example: string;
+      exampleKo: string;
+      exampleUz: string;
+    }[];
+  };
+}
+
+export interface PatternLessonSeed {
+  level: number;
+  lessonNumber: number;
+  format: "pattern";
+  title: string;
+  titleKo: string;
+  titleUz: string;
+  pattern: PatternLessonContent;
+}

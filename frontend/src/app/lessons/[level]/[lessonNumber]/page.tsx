@@ -19,6 +19,7 @@ import { StorySection } from "@/components/textbook/StorySection";
 import { WeaknessInsight } from "@/components/textbook/WeaknessInsight";
 import { SelfTransformSection } from "@/components/textbook/SelfTransformSection";
 import { FreeTalkSection, SentencePracticeSection } from "@/components/textbook/SentencePracticeSection";
+import { PatternLessonView } from "@/components/textbook/PatternLessonView";
 
 const POS_ORDER: KeywordPos[] = ["noun", "verb", "adjective"];
 const POS_STYLE: Record<KeywordPos, string> = {
@@ -102,6 +103,32 @@ export default function TextbookLessonPage() {
   }
 
   const { lesson, progress } = data;
+
+  // Lv.1+ books use the pattern layout.
+  if (lesson.format === "pattern" && lesson.pattern) {
+    return (
+      <TextbookAudioContext.Provider value={data.audio}>
+        <PatternLessonView
+          data={data}
+          lessonPath={lessonPath}
+          onDrillDone={(key) =>
+            setData((d) =>
+              d && !d.progress.completedExercises.includes(key)
+                ? {
+                    ...d,
+                    progress: {
+                      ...d.progress,
+                      completedExercises: [...d.progress.completedExercises, key],
+                      drillDone: d.progress.drillDone + 1,
+                    },
+                  }
+                : d,
+            )
+          }
+        />
+      </TextbookAudioContext.Provider>
+    );
+  }
   const lessonLabel = `${t.lessonPrefix}${lesson.lessonNumber}${t.lessonSuffix}`;
   const navItems = [
     { id: "keywords", label: `0 · ${t.keywordsTitle}` },

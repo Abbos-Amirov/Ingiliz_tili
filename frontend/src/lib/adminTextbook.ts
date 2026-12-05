@@ -1,4 +1,11 @@
-import type { GrammarType, KeywordPos, Transform, VerbType } from "./textbook";
+import type { GrammarType, KeywordPos, PatternLesson, Transform, VerbType } from "./textbook";
+
+// Pattern lesson as the admin edits it (examples keep their accepted answers).
+export type AdminPatternLesson = Omit<PatternLesson, "patterns"> & {
+  patterns: (Omit<PatternLesson["patterns"][number], "examples"> & {
+    examples: { key: string; english: string; answers: string[]; korean: string; uzbek: string }[];
+  })[];
+};
 
 // Admin "Textbooks" API shapes — mirror backend
 // controllers/adminTextbook.controller.ts and models/TextbookLesson.ts.
@@ -13,7 +20,16 @@ export interface AdminLessonSummary {
   source: "seed" | "ai" | "admin";
   warnings: number;
   usd: number | null;
-  counts: { keywords: number; puzzles: number; questions: number };
+  format?: "classic" | "pattern";
+  counts: {
+    keywords: number;
+    puzzles: number;
+    questions: number;
+    patterns?: number;
+    examples?: number;
+    dialogue?: number;
+    words?: number;
+  };
   updatedAt: string;
 }
 
@@ -34,6 +50,7 @@ export interface AdminBook {
   title: string;
   subtitle: string;
   coverUrl: string | null;
+  lessonFormat?: "classic" | "pattern";
   lessons: AdminLessonSummary[];
   importing: ImportJob[];
 }
@@ -48,6 +65,8 @@ export interface AdminLesson {
   status: "draft" | "published";
   source: "seed" | "ai" | "admin";
   videoUrl?: string;
+  format?: "classic" | "pattern";
+  pattern?: AdminPatternLesson | null;
   keywords: { word: string; pronunciationKo: string; korean: string; uzbek: string; partOfSpeech: KeywordPos }[];
   puzzles: {
     verbType: VerbType;

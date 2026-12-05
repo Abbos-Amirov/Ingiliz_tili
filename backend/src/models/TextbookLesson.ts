@@ -1,5 +1,5 @@
-import { Schema, model, InferSchemaType, Types } from "mongoose";
-import { GRAMMAR_TYPES, KEYWORD_POS, TRANSFORMS, VERB_TYPES } from "../config/textbook";
+import { Schema, model, InferSchemaType, Types, type SchemaDefinition } from "mongoose";
+import { GRAMMAR_TYPES, KEYWORD_POS, LESSON_FORMATS, TRANSFORMS, VERB_TYPES } from "../config/textbook";
 
 // One lesson (과) of the Pallo! textbook. Lessons 1–2 of Lv.0 are seeded
 // from src/data/textbook/*.ts on first start (insert-only, see
@@ -155,6 +155,103 @@ const verbQuizItemSchema = new Schema(
   { _id: false },
 );
 
+
+// ─── "pattern" lessons (Lv.1+) ─────────────────────────────────────────────
+// 오늘의 패턴: a few sentence patterns ("You're good at + 명사·동사-ing"), each
+// explained and practised with example sentences, then a dialogue that uses
+// them, Advanced sentences and the "Get Ready to Talk!" word bank.
+const sub = <T extends SchemaDefinition>(def: T) => new Schema(def, { _id: false });
+const str = { type: String, default: "" } as const;
+
+const patternExampleSchema = sub({
+  key: { type: String, required: true },
+  english: { type: String, required: true },
+  // Accepted typed answers for the "say it in English" drill (english + variants).
+  answers: { type: [String], default: [] },
+  korean: str,
+  uzbek: str,
+});
+
+const patternSchema = sub({
+  key: { type: String, required: true },
+  formula: { type: String, required: true }, // as printed: "You're good at + 명사·동사-ing"
+  formulaUz: str, // "You're good at + ot / fe'l-ing"
+  meaningKo: str, // "~을/를 잘하세요"
+  meaningUz: str,
+  explanationKo: str, // how and when to use it
+  explanationUz: str,
+  tipKo: str, // a common mistake / extra note
+  tipUz: str,
+  examples: { type: [patternExampleSchema], default: [] },
+});
+
+const translatedLineSchema = sub({
+  key: { type: String, required: true },
+  english: { type: String, required: true },
+  korean: str,
+  uzbek: str,
+});
+
+const dialogueLineSchema = sub({
+  key: { type: String, required: true },
+  speaker: { type: String, required: true },
+  english: { type: String, required: true },
+  korean: str,
+  uzbek: str,
+  // Phrases printed in bold (the patterns at work) — highlighted in the app.
+  highlights: { type: [String], default: [] },
+});
+
+const advancedGroupSchema = sub({
+  key: { type: String, required: true },
+  patternKey: str, // which pattern the group builds on
+  items: { type: [translatedLineSchema], default: [] },
+});
+
+const wordBankSchema = sub({
+  key: { type: String, required: true },
+  sentence: { type: String, required: true }, // "You're good at archery. How often do you practice?"
+  term: { type: String, required: true }, // the bold word / phrase: "archery"
+  meaningKo: str, // what fills the Korean blank: "양궁"
+  meaningUz: str,
+  sentenceKo: str, // full translation
+  sentenceUz: str,
+});
+
+const expressionSchema = sub({
+  label: str, // "5과 Expression 1"
+  formula: { type: String, required: true },
+  meaningKo: str,
+  meaningUz: str,
+  example: str,
+  exampleKo: str,
+  exampleUz: str,
+});
+
+const patternLessonSchema = sub({
+  subtitle: str, // English line under the title
+  subtitleKo: str,
+  subtitleUz: str,
+  iceBreaking: { type: [sub({ key: { type: String, required: true }, question: { type: String, required: true }, meaningKo: str, meaningUz: str })], default: [] },
+  patterns: { type: [patternSchema], default: [] },
+  dialogueSpeakers: { type: [String], default: [] },
+  dialogue: { type: [dialogueLineSchema], default: [] },
+  // The speaker of the empty last line the learner completes ("" = none).
+  dialogueOpenLine: str,
+  advanced: { type: [advancedGroupSchema], default: [] },
+  activity: {
+    type: sub({
+      title: str,
+      situationEn: str,
+      situationKo: str,
+      situationUz: str,
+      wordBank: { type: [wordBankSchema], default: [] },
+      expressions: { type: [expressionSchema], default: [] },
+    }),
+    default: null,
+  },
+});
+
 const textbookLessonSchema = new Schema({
   // Book level (Lv.0, Lv.1, ...). Lesson numbers restart in every book, so
   // (level, lessonNumber) is the unique key — see the index below.
@@ -200,6 +297,10 @@ const textbookLessonSchema = new Schema({
   // The lesson video (made with this lesson's words), uploaded in the admin
   // and stored in public/videos like Shadowing videos. "" = no video.
   videoUrl: { type: String, default: "" },
+  // Which layout this lesson uses (see LESSON_FORMATS). Pattern lessons keep
+  // their content in `pattern`; the classic arrays above stay empty.
+  format: { type: String, enum: LESSON_FORMATS, default: "classic" },
+  pattern: { type: patternLessonSchema, default: null },
   // Lifecycle: AI-imported lessons start as "draft" and are only visible to
   // learners once an admin publishes them. Lessons that predate this field
   // are treated as published (see syncTextbookLessons migration).

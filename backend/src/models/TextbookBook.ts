@@ -1,4 +1,5 @@
 import { Schema, model, InferSchemaType, Types } from "mongoose";
+import { LESSON_FORMATS } from "../config/textbook";
 
 // One book of the Pallo! series (Lv.0, Lv.1, ...). Seeded from
 // src/data/textbook/books.ts on first start, then managed in the admin
@@ -14,6 +15,9 @@ const textbookBookSchema = new Schema({
     type: new Schema({ data: { type: Buffer, required: true }, contentType: { type: String, required: true } }, { _id: false }),
     default: null,
   },
+  // Layout of the lessons in this book — picks the AI import prompt and the
+  // admin editor ("classic" Lv.0, "pattern" Lv.1+).
+  lessonFormat: { type: String, enum: LESSON_FORMATS, default: "classic" },
   updatedAt: { type: Date, default: Date.now },
 });
 

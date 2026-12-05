@@ -64,3 +64,9 @@ export const ROUND_SUBJECTS: Record<1 | 2 | 3, "I" | "She" | "He"> = { 1: "I", 2
 
 export const KEYWORD_POS = ["noun", "verb", "adjective"] as const;
 export type KeywordPos = (typeof KEYWORD_POS)[number];
+
+// Lesson layouts. "classic" = the Lv.0 book (keywords, puzzles, Our Story,
+// self-transform…). "pattern" = Lv.1+ books: 오늘의 패턴 (sentence patterns
+// with examples), a dialogue, Advanced sentences and a word-bank activity.
+export const LESSON_FORMATS = ["classic", "pattern"] as const;
+export type LessonFormat = (typeof LESSON_FORMATS)[number];

@@ -7,11 +7,12 @@ export interface TextbookBook {
   title: string;
   subtitle: string;
   coverUrl: string | null;
+  lessonFormat: "classic" | "pattern";
 }
 
 export const TEXTBOOK_BOOKS: TextbookBook[] = [
-  { level: 0, title: "Hello English", subtitle: "Start Talking", coverUrl: "/images/books/pallo-lv0.jpg" },
-  { level: 1, title: "Level 1", subtitle: "", coverUrl: null },
-  { level: 2, title: "Level 2", subtitle: "", coverUrl: null },
-  { level: 3, title: "Level 3", subtitle: "", coverUrl: null },
+  { level: 0, title: "Hello English", subtitle: "Start Talking", coverUrl: "/images/books/pallo-lv0.jpg", lessonFormat: "classic" },
+  { level: 1, title: "Everyday English", subtitle: "Speak More, Live More", coverUrl: "/images/books/pallo-lv1.jpg", lessonFormat: "pattern" },
+  { level: 2, title: "Level 2", subtitle: "", coverUrl: null, lessonFormat: "pattern" },
+  { level: 3, title: "Level 3", subtitle: "", coverUrl: null, lessonFormat: "pattern" },
 ];

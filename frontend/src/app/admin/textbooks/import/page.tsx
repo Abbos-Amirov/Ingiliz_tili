@@ -427,7 +427,7 @@ function ImportContent() {
           <aside className="rounded-2xl bg-[#faf7ff] p-4 text-sm dark:bg-surface-muted">
             <p className="font-bold">💡 {t.tipsTitle}</p>
             <ul className="mt-2 space-y-2 text-foreground/70">
-              {[t.tip1, t.tip2, t.tip3, t.tip4].map((tip) => (
+              {(book?.lessonFormat === "pattern" ? [t.tip1, t.tip2, t.patternTip3, t.patternTip4] : [t.tip1, t.tip2, t.tip3, t.tip4]).map((tip) => (
                 <li key={tip} className="flex gap-2">
                   <AdminIcon
                     name="check"

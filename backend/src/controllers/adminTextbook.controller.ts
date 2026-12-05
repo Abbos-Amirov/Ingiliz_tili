@@ -9,6 +9,8 @@ import { TextbookLesson } from "../models/TextbookLesson";
 import { UserLessonProgress } from "../models/UserLessonProgress";
 import { UserMistake } from "../models/UserMistake";
 import { ImportImage, importLessonFromImages } from "../services/textbookImport.service";
+import { importPatternLessonFromImages } from "../services/textbookPatternImport.service";
+import { LESSON_FORMATS, type LessonFormat } from "../config/textbook";
 import { ensureLessonKeys, refreshLessonSideEffects } from "../services/textbook.service";
 import { BOOK_LIST_FIELDS, publicBook } from "./textbook.controller";
 
@@ -26,6 +28,9 @@ function parseLessonNumber(v: unknown): number | null {
   const n = Number(v);
   return Number.isInteger(n) && n >= 1 && n <= 500 ? n : null;
 }
+
+const parseFormat = (v: unknown): LessonFormat | null =>
+  LESSON_FORMATS.includes(v as LessonFormat) ? (v as LessonFormat) : null;
 
 const keyPrefix = (level: number, lessonNumber: number) => `B${level}L${lessonNumber}`;
 
@@ -78,8 +83,42 @@ function isEmpty(v: unknown): boolean {
   return false;
 }
 
+// Pattern books (Lv.1+): a different page layout and lesson shape.
+async function runPatternImport(job: ImportJob, images: ImportImage[]) {
+  const result = await importPatternLessonFromImages(images, { level: job.level, lessonNumber: job.lessonNumber });
+  const lesson = result.lesson;
+  ensureLessonKeys(lesson, keyPrefix(job.level, job.lessonNumber));
+  // Advanced groups came back with the 1-based pattern number — point them at the pattern's key.
+  for (const g of lesson.pattern.advanced) {
+    g.patternKey = lesson.pattern.patterns[Number(g.patternKey) - 1]?.key ?? "";
+  }
+  if (await TextbookLesson.exists({ level: job.level, lessonNumber: job.lessonNumber })) {
+    throw httpError(409, `Lesson ${job.lessonNumber} already exists in Lv.${job.level}.`);
+  }
+  const doc = await TextbookLesson.create({
+    ...lesson,
+    level: job.level,
+    lessonNumber: job.lessonNumber,
+    status: "draft",
+    source: "ai",
+    aiWarnings: result.warnings,
+    aiUsage: { ...result.usage, createdAt: new Date() },
+    updatedAt: new Date(),
+  });
+  job.lessonId = String(doc._id);
+  job.status = "done";
+  console.log(
+    `Textbook AI import (pattern) Lv.${job.level} L${job.lessonNumber}: ${result.usage.inputTokens} in / ${result.usage.outputTokens} out tokens, ~$${result.usage.usd}`,
+  );
+}
+
 async function runImport(job: ImportJob, images: ImportImage[]) {
   try {
+    const book = await TextbookBook.findOne({ level: job.level }).select("lessonFormat").lean();
+    if (book?.lessonFormat === "pattern") {
+      await runPatternImport(job, images);
+      return;
+    }
     const result = await importLessonFromImages(images, { level: job.level, lessonNumber: job.lessonNumber });
     const lesson: Record<string, unknown> = { ...result.lesson };
 
@@ -179,9 +218,11 @@ export const importStatus: RequestHandler = (req, res) => {
 export const listBooks: RequestHandler = async (_req, res, next) => {
   try {
     const [books, lessons] = await Promise.all([
-      TextbookBook.find().select(BOOK_LIST_FIELDS).sort({ level: 1 }).lean(),
+      TextbookBook.find().select(`${BOOK_LIST_FIELDS} lessonFormat`).sort({ level: 1 }).lean(),
       TextbookLesson.find()
-        .select("level lessonNumber title titleKo titleUz status source aiWarnings aiUsage updatedAt keywords puzzles storyQuestions")
+        .select(
+          "level lessonNumber title titleKo titleUz status source aiWarnings aiUsage updatedAt keywords puzzles storyQuestions format pattern.patterns.formula pattern.patterns.examples.key pattern.dialogue.key pattern.activity.wordBank.key",
+        )
         .sort({ level: 1, lessonNumber: 1 })
         .lean(),
     ]);
@@ -189,6 +230,7 @@ export const listBooks: RequestHandler = async (_req, res, next) => {
     res.json({
       books: books.map((b) => ({
         ...publicBook(b),
+        lessonFormat: b.lessonFormat ?? "classic",
         lessons: lessons
           .filter((l) => l.level === b.level)
           .map((l) => ({
@@ -201,10 +243,15 @@ export const listBooks: RequestHandler = async (_req, res, next) => {
             source: l.source ?? "seed",
             warnings: l.aiWarnings?.length ?? 0,
             usd: l.aiUsage?.usd ?? null,
+            format: l.format ?? "classic",
             counts: {
               keywords: l.keywords?.length ?? 0,
               puzzles: (l.puzzles ?? []).reduce((n, p) => n + (p.rows?.length ?? 0), 0),
               questions: l.storyQuestions?.length ?? 0,
+              patterns: l.pattern?.patterns?.length ?? 0,
+              examples: (l.pattern?.patterns ?? []).reduce((n, p) => n + (p.examples?.length ?? 0), 0),
+              dialogue: l.pattern?.dialogue?.length ?? 0,
+              words: l.pattern?.activity?.wordBank?.length ?? 0,
             },
             updatedAt: l.updatedAt,
           })),
@@ -227,6 +274,7 @@ export const createBook: RequestHandler = async (req, res, next) => {
       level,
       title,
       subtitle: String(req.body.subtitle ?? "").trim(),
+      lessonFormat: parseFormat(req.body.lessonFormat) ?? "pattern",
       updatedAt: new Date(),
     });
     res.status(201).json({ book: publicBook(book) });
@@ -243,7 +291,14 @@ export const updateBook: RequestHandler = async (req, res, next) => {
     if (level === null || !title) throw httpError(400, "Title is required.");
     const book = await TextbookBook.findOneAndUpdate(
       { level },
-      { $set: { title, subtitle: String(req.body.subtitle ?? "").trim(), updatedAt: new Date() } },
+      {
+        $set: {
+          title,
+          subtitle: String(req.body.subtitle ?? "").trim(),
+          ...(parseFormat(req.body.lessonFormat) ? { lessonFormat: parseFormat(req.body.lessonFormat) } : {}),
+          updatedAt: new Date(),
+        },
+      },
       { new: true, projection: BOOK_LIST_FIELDS },
     );
     if (!book) throw httpError(404, "Book not found.");
@@ -324,6 +379,7 @@ const EDITABLE_FIELDS = [
   "selfTransform",
   "sentencePractice",
   "freeTalk",
+  "pattern",
   "aiWarnings",
 ] as const;
 
@@ -367,8 +423,12 @@ export const publishLesson: RequestHandler = async (req, res, next) => {
     if (publish) {
       const missing: string[] = [];
       if (!lesson.title?.trim()) missing.push("title");
-      if (!lesson.keywords?.length) missing.push("keywords");
-      if (!lesson.storyQuestions?.length && !lesson.puzzles?.length) missing.push("exercises");
+      if (lesson.format === "pattern") {
+        if (!lesson.pattern?.patterns?.length) missing.push("patterns");
+      } else {
+        if (!lesson.keywords?.length) missing.push("keywords");
+        if (!lesson.storyQuestions?.length && !lesson.puzzles?.length) missing.push("exercises");
+      }
       if (missing.length) throw httpError(400, `The lesson is not ready to publish (missing: ${missing.join(", ")}).`);
     }
     lesson.status = publish ? "published" : "draft";

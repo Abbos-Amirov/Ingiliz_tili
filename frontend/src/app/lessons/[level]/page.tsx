@@ -88,20 +88,31 @@ export default function BookLessonsPage() {
                   <div className="relative shrink-0 flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-ink text-on-ink">
                     <span className="font-serif text-2xl font-bold leading-none text-gold">{l.lessonNumber}</span>
                     <span className="text-[10px] font-bold opacity-70 mt-0.5">
-                      {tb.lessonPrefix.trim()}
-                      {tb.lessonSuffix.replace(/^-/, "")}
+                      {l.format === "pattern" ? tb.topicPrefix.trim() : tb.lessonPrefix.trim()}
+                      {(l.format === "pattern" ? tb.topicSuffix : tb.lessonSuffix).replace(/^-/, "")}
                     </span>
                   </div>
                   <div className="relative flex-1 min-w-0">
                     <p className="font-serif text-xl font-bold leading-tight">{l.title}</p>
-                    <p className="text-sm text-foreground/60">{pick(locale, l.titleKo, l.titleUz)}</p>
+                    <p className="text-sm text-foreground/60">
+                      {pick(locale, l.titleKo, l.titleUz)}
+                      {l.format === "pattern" && l.subtitle && <span className="block text-xs text-foreground/45">{l.subtitle}</span>}
+                    </p>
                     <div className="mt-3 h-2 rounded-full bg-surface-muted overflow-hidden">
                       <div className="h-full gradient-primary rounded-full" style={{ width: `${pct}%` }} />
                     </div>
                     <p className="mt-1.5 text-xs text-foreground/55">
-                      {l.keywordCount} {tb.keywordsCount} · {tb.puzzleProgress} {l.puzzleDone}/{l.puzzleTotal} · {tb.storyProgress}{" "}
-                      {l.storyDone}/{l.storyTotal}
-                      {l.drillTotal > 0 && ` · ${tb.drillProgress} ${l.drillDone}/${l.drillTotal}`}
+                      {l.format === "pattern" ? (
+                        <>
+                          {l.patternCount} {tb.patternsCount} · {tb.exercisesProgress} {l.drillDone}/{l.drillTotal}
+                        </>
+                      ) : (
+                        <>
+                          {l.keywordCount} {tb.keywordsCount} · {tb.puzzleProgress} {l.puzzleDone}/{l.puzzleTotal} · {tb.storyProgress}{" "}
+                          {l.storyDone}/{l.storyTotal}
+                          {l.drillTotal > 0 && ` · ${tb.drillProgress} ${l.drillDone}/${l.drillTotal}`}
+                        </>
+                      )}
                     </p>
                   </div>
                   <span className="relative hidden sm:flex shrink-0 rounded-xl bg-ink text-on-ink px-4 py-2 text-sm font-bold">

@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   bookCover,
   checkDrill,
+  checkPatternItem,
   checkPuzzle,
   checkStoryAnswer,
   checkVerbQuiz,
@@ -24,6 +25,7 @@ router.get("/books/:level/lessons/:lessonNumber", getTextbookLesson);
 router.post("/books/:level/lessons/:lessonNumber/puzzle-check", checkPuzzle);
 router.post("/books/:level/lessons/:lessonNumber/verb-quiz", checkVerbQuiz);
 router.post("/books/:level/lessons/:lessonNumber/drill-check", checkDrill);
+router.post("/books/:level/lessons/:lessonNumber/pattern-check", checkPatternItem);
 router.post("/check-answer", checkStoryAnswer);
 
 export default router;

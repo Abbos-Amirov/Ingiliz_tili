@@ -39,6 +39,22 @@ export async function syncTextbookLessons(): Promise<void> {
   }
   await TextbookLesson.syncIndexes();
 
+  // Books seeded as placeholders ("Level 1", no cover) get their real details
+  // once they're known in code — only while still untouched by the admin.
+  for (const book of TEXTBOOK_BOOKS) {
+    if (book.coverUrl) {
+      await TextbookBook.updateOne(
+        { level: book.level, title: `Level ${book.level}`, coverUrl: null, coverImage: null },
+        { $set: { title: book.title, subtitle: book.subtitle, coverUrl: book.coverUrl, updatedAt: new Date() } },
+      );
+    }
+    await TextbookBook.updateOne(
+      { level: book.level, lessonFormat: { $exists: false } },
+      { $set: { lessonFormat: book.lessonFormat } },
+    );
+  }
+  await TextbookLesson.updateMany({ format: { $exists: false } }, { $set: { format: "classic" } });
+
   for (const book of TEXTBOOK_BOOKS) {
     await TextbookBook.updateOne(
       { level: book.level },
@@ -128,6 +144,30 @@ export function isBlankCorrect(answer: string, accepted: string[]): boolean {
   return a.length > 0 && accepted.some((x) => normalizeBlank(x) === a);
 }
 
+// Whole-sentence comparison for "say it in English" drills: also ignores
+// punctuation anywhere and treats contractions and full forms alike
+// ("You're good at drawing" == "you are good at drawing.").
+export function normalizeSentence(text: string): string {
+  return ` ${text.toLowerCase().replace(/[‘’ʼ`]/g, "'")} `
+    .replace(/\bcan't\b/g, "cannot")
+    .replace(/\bwon't\b/g, "will not")
+    .replace(/n't\b/g, " not")
+    .replace(/'re\b/g, " are")
+    .replace(/'m\b/g, " am")
+    .replace(/'ve\b/g, " have")
+    .replace(/'ll\b/g, " will")
+    .replace(/'d\b/g, " would")
+    .replace(/\b(it|that|he|she|what|there|here|who|where)'s\b/g, "$1 is")
+    .replace(/[^a-z0-9' ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function isSentenceCorrect(answer: string, accepted: string[]): boolean {
+  const a = normalizeSentence(answer);
+  return a.length > 0 && accepted.some((x) => normalizeSentence(x) === a);
+}
+
 // "I am ___ happy." + "not" → "I am not happy."
 export function fillPrompt(prompt: string, answer: string): string {
   return prompt.replace("___", answer);
@@ -183,7 +223,7 @@ export function lessonSpeakableTexts(
     | "selfTransform"
     | "sentencePractice"
     | "freeTalk"
-  >,
+  > & { pattern?: TextbookLessonDoc["pattern"] },
 ): string[] {
   const texts = new Set<string>();
   for (const k of lesson.keywords) texts.add(k.word);
@@ -209,6 +249,18 @@ export function lessonSpeakableTexts(
   for (const b of lesson.selfTransform ?? []) for (const r of b.rows) if (r.answers[0]) texts.add(r.answers[0]);
   for (const p of lesson.sentencePractice ?? []) texts.add(p.english);
   for (const q of lesson.freeTalk ?? []) texts.add(q.question);
+  const pl = lesson.pattern;
+  if (pl) {
+    for (const q of pl.iceBreaking ?? []) texts.add(q.question);
+    for (const p of pl.patterns ?? []) for (const e of p.examples ?? []) texts.add(e.english);
+    for (const d of pl.dialogue ?? []) texts.add(d.english);
+    for (const g of pl.advanced ?? []) for (const i of g.items ?? []) texts.add(i.english);
+    for (const w of pl.activity?.wordBank ?? []) {
+      texts.add(w.sentence);
+      texts.add(w.term);
+    }
+    for (const x of pl.activity?.expressions ?? []) if (x.example) texts.add(x.example);
+  }
   return Array.from(texts).filter((t) => t.trim().length > 0);
 }
 
@@ -274,6 +326,13 @@ export function ensureLessonKeys(
     selfTransform?: (Keyed & { rows?: Keyed[] })[];
     sentencePractice?: Keyed[];
     freeTalk?: Keyed[];
+    pattern?: {
+      iceBreaking?: Keyed[];
+      patterns?: (Keyed & { examples?: Keyed[] })[];
+      dialogue?: Keyed[];
+      advanced?: (Keyed & { items?: Keyed[] })[];
+      activity?: { wordBank?: Keyed[] } | null;
+    } | null;
   },
   prefix: string,
 ): void {
@@ -286,6 +345,13 @@ export function ensureLessonKeys(
     ...(lesson.selfTransform ?? []).flatMap((b) => b.rows ?? []),
     ...(lesson.sentencePractice ?? []),
     ...(lesson.freeTalk ?? []),
+    ...(lesson.pattern?.iceBreaking ?? []),
+    ...(lesson.pattern?.patterns ?? []),
+    ...(lesson.pattern?.patterns ?? []).flatMap((p) => p.examples ?? []),
+    ...(lesson.pattern?.dialogue ?? []),
+    ...(lesson.pattern?.advanced ?? []),
+    ...(lesson.pattern?.advanced ?? []).flatMap((g) => g.items ?? []),
+    ...(lesson.pattern?.activity?.wordBank ?? []),
   ];
   for (const item of all) if (item.key) used.add(item.key);
   let n = 0;
@@ -305,6 +371,20 @@ export function ensureLessonKeys(
   });
   (lesson.sentencePractice ?? []).forEach((s) => (s.key ||= next("SP")));
   (lesson.freeTalk ?? []).forEach((f) => (f.key ||= next("FT")));
+  const pl = lesson.pattern;
+  if (pl) {
+    (pl.iceBreaking ?? []).forEach((q) => (q.key ||= next("IB")));
+    (pl.patterns ?? []).forEach((p) => {
+      p.key ||= next("PT");
+      (p.examples ?? []).forEach((e) => (e.key ||= next("PE")));
+    });
+    (pl.dialogue ?? []).forEach((d) => (d.key ||= next("D")));
+    (pl.advanced ?? []).forEach((g) => {
+      g.key ||= next("AG");
+      (g.items ?? []).forEach((i) => (i.key ||= next("A")));
+    });
+    (pl.activity?.wordBank ?? []).forEach((w) => (w.key ||= next("WB")));
+  }
 }
 
 // Fire-and-forget after a lesson is published or a published lesson is

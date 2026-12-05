@@ -118,6 +118,7 @@ function BookCard({
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(book.title);
   const [subtitle, setSubtitle] = useState(book.subtitle);
+  const [format, setFormat] = useState(book.lessonFormat ?? "classic");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -130,7 +131,7 @@ function BookCard({
       await apiFetch(`/admin/textbook/books/${book.level}`, {
         admin: true,
         method: "PUT",
-        body: JSON.stringify({ title, subtitle }),
+        body: JSON.stringify({ title, subtitle, lessonFormat: format }),
       });
       setEditing(false);
       onChange();
@@ -247,6 +248,17 @@ function BookCard({
                     onChange={(e) => setSubtitle(e.target.value)}
                   />
                 </label>
+                <label className="text-xs font-bold text-foreground/60">
+                  {t.lessonFormat}
+                  <select
+                    className={`${input} mt-1`}
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value as "classic" | "pattern")}
+                  >
+                    <option value="classic">{t.formatClassic}</option>
+                    <option value="pattern">{t.formatPattern}</option>
+                  </select>
+                </label>
                 <div className="flex gap-2">
                   <button className={primaryBtn} disabled={busy}>
                     {common.save}
@@ -272,6 +284,9 @@ function BookCard({
                   {book.subtitle && `${book.subtitle} · `}
                   {tf(t.lessons, { n: book.lessons.length })}
                 </p>
+                <span className="mt-1.5 inline-block rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  {book.lessonFormat === "pattern" ? t.formatPatternShort : t.formatClassicShort}
+                </span>
               </div>
             )}
             {!editing && (
@@ -353,16 +368,18 @@ function LessonRow({ lesson: l }: { lesson: AdminLessonSummary }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold">{l.title}</span>
           <span className="block truncate text-xs text-foreground/55">
-            {tf(common.lesson, { n: l.lessonNumber })}
+            {l.format === "pattern" ? tf(t.topicN, { n: l.lessonNumber }) : tf(common.lesson, { n: l.lessonNumber })}
             {l.titleUz && ` · ${l.titleUz}`}
             <span className="hidden sm:inline">
               {" "}
               ·{" "}
-              {tf(t.counts, {
-                k: l.counts.keywords,
-                p: l.counts.puzzles,
-                q: l.counts.questions,
-              })}
+              {l.format === "pattern"
+                ? tf(t.patternCounts, { p: l.counts.patterns ?? 0, e: l.counts.examples ?? 0, w: l.counts.words ?? 0 })
+                : tf(t.counts, {
+                    k: l.counts.keywords,
+                    p: l.counts.puzzles,
+                    q: l.counts.questions,
+                  })}
             </span>
           </span>
         </span>

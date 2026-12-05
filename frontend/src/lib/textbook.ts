@@ -107,6 +107,8 @@ export interface TextbookLesson {
   titleKo: string;
   titleUz: string;
   videoUrl?: string;
+  format?: "classic" | "pattern";
+  pattern?: PatternLesson | null;
   partOfSpeechGuide: {
     partOfSpeech: KeywordPos;
     descriptionKo: string;
@@ -215,6 +217,9 @@ export interface TextbookLessonSummary extends ProgressCounts {
   titleKo: string;
   titleUz: string;
   keywordCount: number;
+  format?: "classic" | "pattern";
+  patternCount?: number;
+  subtitle?: string;
 }
 
 // One book of the series (Lv.0, Lv.1, ...) — see backend data/textbook/books.ts.
@@ -263,4 +268,73 @@ export function diffWords(a: string, b: string): { word: string; changed: boolea
     .trim()
     .split(/\s+/)
     .map((word, i) => ({ word, changed: norm(aw[i] ?? "") !== norm(word) }));
+}
+
+// ─── "pattern" lessons (Lv.1+) — mirror backend models/TextbookLesson.ts ───
+
+export interface PatternExample {
+  key: string;
+  english: string;
+  korean: string;
+  uzbek: string;
+}
+
+export interface SentencePattern {
+  key: string;
+  formula: string;
+  formulaUz: string;
+  meaningKo: string;
+  meaningUz: string;
+  explanationKo: string;
+  explanationUz: string;
+  tipKo: string;
+  tipUz: string;
+  examples: PatternExample[];
+}
+
+export interface DialogueLine {
+  key: string;
+  speaker: string;
+  english: string;
+  korean: string;
+  uzbek: string;
+  highlights: string[];
+}
+
+export interface WordBankItem {
+  key: string;
+  sentence: string;
+  term: string;
+  meaningKo: string;
+  meaningUz: string;
+  sentenceKo: string;
+  sentenceUz: string;
+}
+
+export interface PatternLesson {
+  subtitle: string;
+  subtitleKo: string;
+  subtitleUz: string;
+  iceBreaking: { key: string; question: string; meaningKo: string; meaningUz: string }[];
+  patterns: SentencePattern[];
+  dialogueSpeakers: string[];
+  dialogue: DialogueLine[];
+  dialogueOpenLine: string;
+  advanced: { key: string; patternKey: string; items: PatternExample[] }[];
+  activity: {
+    title: string;
+    situationEn: string;
+    situationKo: string;
+    situationUz: string;
+    wordBank: WordBankItem[];
+    expressions: {
+      label: string;
+      formula: string;
+      meaningKo: string;
+      meaningUz: string;
+      example: string;
+      exampleKo: string;
+      exampleUz: string;
+    }[];
+  } | null;
 }
