@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { useT } from "@/hooks/useT";
+import { useIsNativeApp } from "@/hooks/useIsNativeApp";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { PalloLogo } from "@/components/ui/PalloLogo";
 
@@ -26,6 +27,7 @@ export function Navbar() {
   const router = useRouter();
   const { user, ready, logout } = useAuth();
   const t = useT("nav");
+  const isNativeApp = useIsNativeApp();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Grouped into 3 topic hubs (each hub page links onward to its own
@@ -38,7 +40,8 @@ export function Navbar() {
     { href: "/rules", label: t.rules, activeMatch: ["/rules", "/grammar", "/function-words", "/irregular-verbs"] },
     { href: "/practice", label: t.practice, activeMatch: ["/practice", "/questions-answers", "/flashcards"] },
     { href: "/memory-palace", label: t.memoryPalace, activeMatch: ["/memory-palace"] },
-    { href: "/ai-talk", label: t.aiTalk, activeMatch: ["/ai-talk"] },
+    // AI Talk needs the native mic, so it is only offered inside the app.
+    ...(isNativeApp ? [{ href: "/ai-talk", label: t.aiTalk, activeMatch: ["/ai-talk"] }] : []),
     { href: "/shadowing", label: t.shadowing, activeMatch: ["/shadowing"] },
     { href: "/progress", label: t.progress, activeMatch: ["/progress"] },
   ];

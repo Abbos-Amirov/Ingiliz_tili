@@ -22,6 +22,7 @@ import { FreeTalkSection, SentencePracticeSection } from "@/components/textbook/
 import { PatternLessonView } from "@/components/textbook/PatternLessonView";
 import { AiTalkPanel } from "@/components/talk/AiTalkPanel";
 import { buildTalkContext } from "@/lib/talk";
+import { useIsNativeApp } from "@/hooks/useIsNativeApp";
 
 const POS_ORDER: KeywordPos[] = ["noun", "verb", "adjective"];
 const POS_STYLE: Record<KeywordPos, string> = {
@@ -73,6 +74,7 @@ export default function TextbookLessonPage() {
   const router = useRouter();
   const t = useT("textbook");
   const tt = useT("talk");
+  const isNativeApp = useIsNativeApp();
   const { locale } = useLocale();
   const [data, setData] = useState<TextbookLessonResponse | null>(null);
   const [failed, setFailed] = useState(false);
@@ -140,7 +142,7 @@ export default function TextbookLessonPage() {
     { id: "story", label: `2 · ${t.storyTitle}` },
     ...(lesson.selfTransform.length > 0 ? [{ id: "self-transform", label: `3 · ${t.selfTransformTitle}` }] : []),
     ...(lesson.sentencePractice.length > 0 ? [{ id: "practice", label: `4 · ${t.practiceTitle}` }] : []),
-    { id: "ai-talk", label: tt.lessonTitle },
+    ...(isNativeApp ? [{ id: "ai-talk", label: tt.lessonTitle }] : []),
   ];
 
   // Puzzle rows and self-transform rows share completedExercises.
@@ -393,9 +395,11 @@ export default function TextbookLessonPage() {
           )}
 
           {/* AI speaking practice about this lesson */}
-          <Section id="ai-talk" title={tt.lessonTitle} subtitle={tt.lessonSubtitle}>
-            <AiTalkPanel lesson={buildTalkContext(lesson)} />
-          </Section>
+          {isNativeApp && (
+            <Section id="ai-talk" title={tt.lessonTitle} subtitle={tt.lessonSubtitle}>
+              <AiTalkPanel lesson={buildTalkContext(lesson)} />
+            </Section>
+          )}
         </div>
       </div>
     </TextbookAudioContext.Provider>
