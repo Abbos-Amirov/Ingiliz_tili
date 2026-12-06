@@ -2,6 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Capacitor } from "@capacitor/core";
+import { VoiceRecorder } from "capacitor-voice-recorder";
 import { apiFetch } from "@/lib/api";
 import { useLocale, useT } from "@/hooks/useT";
 import type { TalkLessonContext } from "@/lib/talk";
@@ -50,10 +52,19 @@ export function AiTalkPanel({ lesson = null, className = "" }: { lesson?: TalkLe
     setMessages(next);
   }
 
-  const voiceSupported = useMemo(
-    () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== "undefined",
-    [],
-  );
+  // How the mic is recorded:
+  // - "native": inside the Android/iOS app. The app's WebView loads the site
+  //   over plain http, where browsers hide getUserMedia entirely, so the
+  //   native recorder plugin (capacitor-voice-recorder) is used instead.
+  // - "web": a normal browser on a secure origin (https / localhost).
+  // - "none": an http browser tab, or an old APK built without the plugin.
+  const micMode = useMemo<"native" | "web" | "none">(() => {
+    if (typeof window === "undefined") return "none";
+    if (Capacitor.isNativePlatform()) return Capacitor.isPluginAvailable("VoiceRecorder") ? "native" : "none";
+    if (typeof navigator.mediaDevices?.getUserMedia === "function" && typeof window.MediaRecorder !== "undefined") return "web";
+    return "none";
+  }, []);
+  const voiceSupported = micMode !== "none";
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -189,6 +200,24 @@ export function AiTalkPanel({ lesson = null, className = "" }: { lesson?: TalkLe
   async function startRecording() {
     ensureAudio();
     stopSpeaking();
+    if (micMode === "none") {
+      pushError(Capacitor.isNativePlatform() ? t.micUpdateApp : t.micUnsupported);
+      return;
+    }
+    if (micMode === "native") {
+      try {
+        const perm = await VoiceRecorder.hasAudioRecordingPermission();
+        if (!perm.value && !(await VoiceRecorder.requestAudioRecordingPermission()).value) {
+          pushError(t.micError);
+          return;
+        }
+        await VoiceRecorder.startRecording();
+        setPhase("recording");
+      } catch {
+        pushError(t.micError);
+      }
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
@@ -209,7 +238,19 @@ export function AiTalkPanel({ lesson = null, className = "" }: { lesson?: TalkLe
     }
   }
 
-  function stopRecording() {
+  async function stopRecording() {
+    if (micMode === "native") {
+      setPhase("thinking");
+      try {
+        const { value } = await VoiceRecorder.stopRecording();
+        if (!value.recordDataBase64) throw new Error("empty recording");
+        const bytes = Uint8Array.from(atob(value.recordDataBase64), (c) => c.charCodeAt(0));
+        void sendVoice(new Blob([bytes], { type: value.mimeType || "audio/aac" }));
+      } catch {
+        pushError(t.error);
+      }
+      return;
+    }
     recorderRef.current?.stop();
     recorderRef.current = null;
   }
@@ -217,7 +258,8 @@ export function AiTalkPanel({ lesson = null, className = "" }: { lesson?: TalkLe
   async function sendVoice(blob: Blob) {
     setPhase("thinking");
     const form = new FormData();
-    form.append("audio", blob, blob.type.includes("mp4") ? "voice.mp4" : "voice.webm");
+    const ext = blob.type.includes("aac") ? "aac" : blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm";
+    form.append("audio", blob, `voice.${ext}`);
     form.append("locale", locale);
     form.append("history", JSON.stringify(history()));
     if (lesson) form.append("lesson", JSON.stringify(lesson));
@@ -309,7 +351,7 @@ export function AiTalkPanel({ lesson = null, className = "" }: { lesson?: TalkLe
           {started && (
             <div className="space-y-2 border-t border-border p-3">
               <div className="flex items-center justify-center gap-3">
-                {voiceSupported && (
+                {(
                   <motion.button
                     whileTap={{ scale: 0.92 }}
                     onClick={phase === "recording" ? stopRecording : startRecording}
@@ -317,7 +359,7 @@ export function AiTalkPanel({ lesson = null, className = "" }: { lesson?: TalkLe
                     aria-label={phase === "recording" ? t.tapToStop : t.tapToSpeak}
                     className={`relative flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg transition disabled:opacity-40 ${
                       phase === "recording" ? "bg-danger shadow-danger/40" : "gradient-primary shadow-primary/40"
-                    }`}
+                    } ${voiceSupported ? "" : "opacity-60"}`}
                   >
                     {phase === "recording" && (
                       <motion.span

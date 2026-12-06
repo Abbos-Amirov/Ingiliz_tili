@@ -37,4 +37,7 @@
     <!-- Required on Android 13+ (API 33+) for PushNotifications.requestPermissions()
          to have anything to grant — see PushNotificationsInit.tsx. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- AI Talk mic (capacitor-voice-recorder) — see AiTalkPanel.tsx. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>

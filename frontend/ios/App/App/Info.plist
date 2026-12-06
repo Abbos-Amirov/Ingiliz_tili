@@ -29,6 +29,8 @@
 	     rather than a scoped NSExceptionDomains entry because ATS's
 	     IP-literal domain matching proved unreliable in testing; revisit
 	     once server.url moves to https://. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pallo uses the microphone so you can speak English with the AI teacher.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
